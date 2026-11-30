@@ -456,7 +456,7 @@ module Weaviate
 
           return nil if query.nil? && vector.nil?
 
-          use_alpha_param = @weaviate_version.is_at_least(1, 36, 6)
+          use_alpha_param = @weaviate_version.is_at_least(1, 36, 7)
           alpha_value = alpha.nil? ? nil : alpha.to_f
           ::Weaviate::V1::Hybrid.new(
             properties: properties,
