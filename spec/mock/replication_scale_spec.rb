@@ -133,10 +133,9 @@ RSpec.describe "replication scale plans (mock)" do
     expect(httpserver.log).to eq([])
   end
 
+  # TODO - remove pairs as supported versions change; remove entirely once supported minor versions exceed 1.34
   %w[GET POST].each do |method|
     [
-      ["1.31.19", false],
-      ["1.31.20", true],
       ["1.32.16", false],
       ["1.32.17", true],
       ["1.33.4", false],
