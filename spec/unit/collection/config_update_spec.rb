@@ -283,4 +283,22 @@ RSpec.describe "collection config update" do # rubocop:disable RSpec/DescribeCla
       update.merge_with_existing({ "class" => "Test", "properties" => [] })
     end.to raise_error(invalid_input, /does not exist/)
   end
+
+  it "test_updating_rq_rescore_factor" do
+    schema = hfresh_schema
+    update = c::CollectionConfigUpdate.new(
+      vector_config: c::Reconfigure::Vectors.update(
+        name: "boi",
+        vector_index_config: c::Reconfigure::VectorIndex.hfresh(
+          quantizer: c::Reconfigure::VectorIndex::Quantizer.rq(rescore_factor: 3.5)
+        )
+      )
+    )
+
+    new_schema = update.merge_with_existing(schema)
+
+    rq = new_schema["vectorConfig"]["boi"]["vectorIndexConfig"]["rq"]
+    expect(rq["rescoreFactor"]).to eq(3.5)
+    expect(rq["rescoreLimit"]).to eq(20)
+  end
 end

@@ -252,9 +252,11 @@ module Weaviate
             c = ::Weaviate::Classes::Config
             if config.key?("bq") && config["bq"]["enabled"]
               # values are not present for bq+hnsw
-              c::BQConfig.new(cache: config["bq"]["cache"], rescore_limit: config["bq"]["rescoreLimit"])
+              c::BQConfig.new(cache: config["bq"]["cache"], rescore_limit: config["bq"]["rescoreLimit"],
+                              rescore_factor: config["bq"]["rescoreFactor"])
             elsif config.key?("sq") && config["sq"]["enabled"]
-              c::SQConfig.new(rescore_limit: config["sq"]["rescoreLimit"], training_limit: config["sq"]["trainingLimit"])
+              c::SQConfig.new(rescore_limit: config["sq"]["rescoreLimit"], rescore_factor: config["sq"]["rescoreFactor"],
+                              training_limit: config["sq"]["trainingLimit"])
             elsif config.key?("pq") && config["pq"]["enabled"]
               pq = config["pq"]
               encoder = pq["encoder"] || {}
@@ -266,12 +268,14 @@ module Weaviate
                 encoder: c::PQEncoderConfig.new(
                   type_: c::PQEncoderType.from(encoder["type"]),
                   distribution: c::PQEncoderDistribution.from(encoder["distribution"])
-                )
+                ),
+                rescore_limit: pq["rescoreLimit"],
+                rescore_factor: pq["rescoreFactor"]
               )
             elsif config.key?("rq") && config["rq"]["enabled"]
               rq = config["rq"]
               c::RQConfig.new(cache: rq["cache"], bits: rq["bits"], rescore_limit: rq["rescoreLimit"],
-                              centering: rq["centering"], training_limit: rq["trainingLimit"])
+                              rescore_factor: rq["rescoreFactor"], centering: rq["centering"], training_limit: rq["trainingLimit"])
             end
           end
 

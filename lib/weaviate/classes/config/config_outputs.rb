@@ -186,6 +186,8 @@ module Weaviate
         attribute :centroids
         attribute :training_limit
         attribute :encoder
+        attribute :rescore_limit
+        attribute :rescore_factor
 
         def bit_compression
           ::Weaviate::Warnings.bit_compression_in_pq_config
@@ -197,11 +199,13 @@ module Weaviate
       class BQConfig < ConfigBase
         attribute :cache
         attribute :rescore_limit
+        attribute :rescore_factor
       end
 
       # _SQConfig
       class SQConfig < ConfigBase
         attribute :rescore_limit
+        attribute :rescore_factor
         attribute :training_limit
       end
 
@@ -210,6 +214,7 @@ module Weaviate
         attribute :cache
         attribute :bits
         attribute :rescore_limit
+        attribute :rescore_factor
         attribute :centering
         attribute :training_limit
       end

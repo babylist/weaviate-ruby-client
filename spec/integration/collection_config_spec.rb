@@ -546,6 +546,37 @@ RSpec.describe "collection config", :integration do # rubocop:disable RSpec/Desc
     expect(config.vector_index_config.quantizer.training_limit).to eq(10_000)
   end
 
+  %w[pq bq sq rq].each do |name|
+    it "test_hnsw_quantizer_rescore_factor[#{name}]" do
+      collection_factory(name: "dummy")
+      skip("rescoreFactor is not supported in Weaviate versions lower than 1.41.0") if version.is_lower_than(1, 41, 0)
+
+      collection = collection_factory(
+        vector_index_config: configure::VectorIndex.hnsw(
+          quantizer: configure::VectorIndex::Quantizer.public_send(name, rescore_limit: 30, rescore_factor: 2.5)
+        )
+      )
+
+      config = collection.config.get
+      expect(config.vector_index_config).to be_a(c::VectorIndexConfigHNSW)
+      expect(config.vector_index_config.quantizer).not_to be_nil
+      expect(config.vector_index_config.quantizer.rescore_limit).to eq(30)
+      expect(config.vector_index_config.quantizer.rescore_factor).to eq(2.5)
+
+      collection.config.update(
+        vector_index_config: reconfigure::VectorIndex.hnsw(
+          quantizer: reconfigure::VectorIndex::Quantizer.public_send(name, rescore_factor: 4)
+        )
+      )
+
+      config = collection.config.get
+      expect(config.vector_index_config).to be_a(c::VectorIndexConfigHNSW)
+      expect(config.vector_index_config.quantizer).not_to be_nil
+      expect(config.vector_index_config.quantizer.rescore_limit).to eq(30)
+      expect(config.vector_index_config.quantizer.rescore_factor).to eq(4)
+    end
+  end
+
   it "test_hnsw_with_pathseer_filter_strategy" do
     collection_factory(name: "dummy")
     if version.is_lower_than(1, 40, 0)

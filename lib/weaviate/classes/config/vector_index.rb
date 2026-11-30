@@ -208,6 +208,8 @@ module Weaviate
         field :encoder, PQEncoderConfigCreate, required: true
         field :segments, :int
         field :trainingLimit, :int
+        field :rescoreLimit, :int
+        field :rescoreFactor, :float
 
         def self.quantizer_name = "pq"
       end
@@ -219,6 +221,7 @@ module Weaviate
         field :enabled, :bool, default: true
         field :cache, :bool
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
 
         def self.quantizer_name = "bq"
       end
@@ -229,6 +232,7 @@ module Weaviate
 
         field :enabled, :bool, default: true
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
         field :trainingLimit, :int
 
         def self.quantizer_name = "sq"
@@ -242,6 +246,7 @@ module Weaviate
         field :cache, :bool
         field :bits, :int
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
         field :centering, :bool
         field :trainingLimit, :int
 
@@ -267,6 +272,8 @@ module Weaviate
         field :segments, :int
         field :trainingLimit, :int
         field :encoder, PQEncoderConfigUpdate
+        field :rescoreLimit, :int
+        field :rescoreFactor, :float
 
         def self.quantizer_name = "pq"
       end
@@ -277,6 +284,7 @@ module Weaviate
 
         field :enabled, :bool
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
 
         def self.quantizer_name = "bq"
       end
@@ -287,6 +295,7 @@ module Weaviate
 
         field :enabled, :bool
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
         field :bits, :int
         field :centering, :bool
         field :trainingLimit, :int
@@ -300,6 +309,7 @@ module Weaviate
 
         field :enabled, :bool
         field :rescoreLimit, :int
+        field :rescoreFactor, :float
         field :trainingLimit, :int
 
         def self.quantizer_name = "sq"
@@ -325,28 +335,31 @@ module Weaviate
       # _VectorIndexQuantizer (Configure.VectorIndex.Quantizer)
       module VectorIndexQuantizer
         def self.pq(bit_compression: nil, centroids: nil, encoder_distribution: nil, encoder_type: nil, segments: nil,
-                    training_limit: nil)
+                    training_limit: nil, rescore_limit: nil, rescore_factor: nil)
           ::Weaviate::Warnings.bit_compression_in_pq_config unless bit_compression.nil?
           PQConfigCreate.new(
             centroids: centroids,
             segments: segments,
             trainingLimit: training_limit,
-            encoder: PQEncoderConfigCreate.new(type_: encoder_type, distribution: encoder_distribution)
+            encoder: PQEncoderConfigCreate.new(type_: encoder_type, distribution: encoder_distribution),
+            rescoreLimit: rescore_limit,
+            rescoreFactor: rescore_factor
           )
         end
 
-        def self.bq(cache: nil, rescore_limit: nil)
-          BQConfigCreate.new(cache: cache, rescoreLimit: rescore_limit)
+        def self.bq(cache: nil, rescore_limit: nil, rescore_factor: nil)
+          BQConfigCreate.new(cache: cache, rescoreLimit: rescore_limit, rescoreFactor: rescore_factor)
         end
 
         # `cache` is not supported by SQ and is ignored (deprecated in Python).
-        def self.sq(cache: nil, rescore_limit: nil, training_limit: nil) # rubocop:disable Lint/UnusedMethodArgument
-          SQConfigCreate.new(rescoreLimit: rescore_limit, trainingLimit: training_limit)
+        def self.sq(cache: nil, rescore_limit: nil, training_limit: nil, rescore_factor: nil) # rubocop:disable Lint/UnusedMethodArgument
+          SQConfigCreate.new(rescoreLimit: rescore_limit, rescoreFactor: rescore_factor, trainingLimit: training_limit)
         end
 
-        def self.rq(cache: nil, bits: nil, rescore_limit: nil, centering: nil, training_limit: nil)
+        def self.rq(cache: nil, bits: nil, rescore_limit: nil, centering: nil, training_limit: nil,
+                    rescore_factor: nil)
           RQConfigCreate.new(cache: cache, bits: bits, rescoreLimit: rescore_limit, centering: centering,
-                             trainingLimit: training_limit)
+                             trainingLimit: training_limit, rescoreFactor: rescore_factor)
         end
 
         def self.none
