@@ -13,7 +13,6 @@ module Weaviate
   # Port of weaviate.util (public helpers + the internal ones used across the client).
   module Util
     UUID_REGEX = /\A\h{8}-?\h{4}-?\h{4}-?\h{4}-?\h{12}\z/
-    MINIMUM_NO_WARNING_VERSION = "v1.16.0"
     MAXIMUM_MINOR_VERSION_DELTA = 3
     NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
 
@@ -217,12 +216,6 @@ module Weaviate
       str.gsub("\n", " ")
     end
 
-    def sanitize_str(value)
-      value = strip_newlines(value)
-      value = value.gsub(/(?<!\\)((?:\\{2})*)"/) { "#{Regexp.last_match(1)}\\\"" }
-      "\"#{value}\""
-    end
-
     def parse_version_string(ver_str)
       ver_str += ".0" if ver_str.count(".").zero?
       m = /\Av?(\d+)\.(\d+)/.match(ver_str)
@@ -231,10 +224,6 @@ module Weaviate
                              "'(v)x.y.z' (e.g. 'v1.18.2' or '1.18.0')?"
       end
       [m[1].to_i, m[2].to_i]
-    end
-
-    def is_weaviate_too_old(current_version_str) # rubocop:disable Naming/PredicatePrefix
-      (parse_version_string(MINIMUM_NO_WARNING_VERSION) <=> parse_version_string(current_version_str)) == 1
     end
 
     def is_weaviate_client_too_old(current_version_str, latest_version_str) # rubocop:disable Naming/PredicatePrefix

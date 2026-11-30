@@ -7,8 +7,7 @@ RSpec.describe "hybrid diversity" do # rubocop:disable RSpec/DescribeClass
 
   def builder(version = Weaviate::ServerVersion.new(1, 38, 0))
     Weaviate::Collections::Grpc::QueryGRPC.new(weaviate_version: version, name: "Dummy", tenant: nil,
-                                               consistency_level: nil, validate_arguments: true,
-                                               uses_125_api: true, uses_127_api: true)
+                                               consistency_level: nil, validate_arguments: true)
   end
 
   it "test_hybrid_near_vector_sets_top_level_selection" do

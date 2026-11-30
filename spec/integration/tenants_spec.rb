@@ -107,16 +107,10 @@ module Batch5Specs
       expect(tenants["tenant1"].name).to eq("tenant1")
       expect(tenants["tenant2"].name).to eq("tenant2")
 
-      if client_factory.connection.weaviate_version.supports_tenants_get_grpc
-        tenants = collection.tenants.get_by_names(["tenant2"])
-        expect(tenants.length).to eq(1)
-        expect(tenants["tenant2"]).to be_a(Tenant)
-        expect(tenants["tenant2"].name).to eq("tenant2")
-      else
-        expect do
-          collection.tenants.get_by_names(["tenant2"])
-        end.to raise_error(Weaviate::Exceptions::WeaviateUnsupportedFeatureError)
-      end
+      tenants = collection.tenants.get_by_names(["tenant2"])
+      expect(tenants.length).to eq(1)
+      expect(tenants["tenant2"]).to be_a(Tenant)
+      expect(tenants["tenant2"].name).to eq("tenant2")
 
       collection.tenants.remove(%w[tenant1 tenant2])
 
@@ -279,18 +273,12 @@ module Batch5Specs
 
             collection.tenants.create([Tenant.new(name: "tenant1")])
 
-            if client_factory.connection.weaviate_version.supports_tenants_get_grpc
-              tenant = collection.tenants.get_by_name(tenant1)
-              expect(tenant).not_to be_nil
-              expect(tenant.name).to eq("tenant1")
+            tenant = collection.tenants.get_by_name(tenant1)
+            expect(tenant).not_to be_nil
+            expect(tenant.name).to eq("tenant1")
 
-              tenant = collection.tenants.get_by_name(tenant2)
-              expect(tenant).to be_nil
-            else
-              expect do
-                collection.tenants.get_by_name(tenant3)
-              end.to raise_error(Weaviate::Exceptions::WeaviateUnsupportedFeatureError)
-            end
+            tenant = collection.tenants.get_by_name(tenant2)
+            expect(tenant).to be_nil
           end
         end
       end

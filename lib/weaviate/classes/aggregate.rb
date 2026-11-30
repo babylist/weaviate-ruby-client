@@ -14,24 +14,12 @@ module Weaviate
         def to_grpc
           raise NotImplementedError
         end
-
-        private
-
-        def gql_body(*parts) = parts.join(" ")
       end
 
       class MetricsText < MetricsBase
         attribute :top_occurrences_count, default: false
         attribute :top_occurrences_value, default: false
         attribute :limit, default: nil
-
-        def to_gql
-          limit_str = limit.nil? ? "" : "(limit: #{limit})"
-          top = top_occurrences_count || top_occurrences_value
-          body = gql_body(count ? "count" : "", top ? "topOccurrences#{limit_str} {" : "",
-                          top_occurrences_count ? "occurs" : "", top_occurrences_value ? "value" : "", top ? "}" : "")
-          "#{property_name} { #{body} }"
-        end
 
         def to_grpc
           Agg.new(property: property_name,
@@ -47,12 +35,6 @@ module Weaviate
         attribute :minimum, default: false
         attribute :mode, default: false
         attribute :sum_, default: false
-
-        def to_gql
-          body = gql_body(count ? "count" : "", maximum ? "maximum" : "", mean ? "mean" : "", median ? "median" : "",
-                          minimum ? "minimum" : "", mode ? "mode" : "", sum_ ? "sum" : "")
-          "#{property_name} { #{body} }"
-        end
 
         private
 
@@ -75,13 +57,6 @@ module Weaviate
         attribute :total_false, default: false
         attribute :total_true, default: false
 
-        def to_gql
-          body = gql_body(count ? "count" : "", percentage_false ? "percentageFalse" : "",
-                          percentage_true ? "percentageTrue" : "", total_false ? "totalFalse" : "",
-                          total_true ? "totalTrue" : "")
-          "#{property_name} { #{body} }"
-        end
-
         def to_grpc
           Agg.new(property: property_name,
                   boolean: Agg::Boolean.new(count: count, percentage_false: percentage_false,
@@ -96,12 +71,6 @@ module Weaviate
         attribute :minimum, default: false
         attribute :mode, default: false
 
-        def to_gql
-          body = gql_body(count ? "count" : "", maximum ? "maximum" : "", median ? "median" : "",
-                          minimum ? "minimum" : "", mode ? "mode" : "")
-          "#{property_name} { #{body} }"
-        end
-
         def to_grpc
           Agg.new(property: property_name,
                   date: Agg::Date.new(count: count, maximum: maximum, median: median, minimum: minimum, mode: mode))
@@ -111,8 +80,6 @@ module Weaviate
       class MetricsReference < ::Weaviate::Model
         attribute :property_name
         attribute :pointing_to, default: false
-
-        def to_gql = "#{property_name} { #{pointing_to ? "pointingTo" : ""} }"
 
         def to_grpc
           Agg.new(property: property_name, reference: Agg::Reference.new(pointing_to: pointing_to))

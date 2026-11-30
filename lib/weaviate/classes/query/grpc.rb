@@ -35,13 +35,6 @@ module Weaviate
         def objects_list = @objects
         def concepts_list = @concepts
 
-        def to_gql_payload
-          payload = { "force" => force }
-          payload["objects"] = @objects.map { |obj| { "id" => obj } } unless @objects.nil?
-          payload["concepts"] = @concepts unless @concepts.nil?
-          payload
-        end
-
         def ==(other)
           other.is_a?(Move) && other.force == force && other.objects_list == objects_list &&
             other.concepts_list == concepts_list
@@ -442,7 +435,7 @@ module Weaviate
           MultiTargetVectorJoinEnum::MINIMUM => :COMBINATION_METHOD_TYPE_MIN
         }.freeze
 
-        def to_grpc_target_vector(_version = nil)
+        def to_grpc_target_vector
           weights_grpc = []
           targets = target_vectors
           unless weights.nil?

@@ -17,9 +17,7 @@ module Weaviate
         end
 
         # -> Weaviate::V1::GenerativeSearch
-        def to_grpc(server_version)
-          return to_grpc_legacy(server_version) if server_version.is_lower_than(1, 27, 14)
-
+        def to_grpc
           ::Weaviate::V1::GenerativeSearch.new(single: single_grpc, grouped: grouped_grpc)
         end
 
@@ -59,25 +57,6 @@ module Weaviate
               queries: provider_queries(G::GenerativeConfigRuntimeOptions.new)
             )
           end
-        end
-
-        def to_grpc_legacy(server_version)
-          unless @generative_provider.nil?
-            raise ::Weaviate::Exceptions::WeaviateUnsupportedFeatureError.new("Dynamic RAG", server_version.to_s,
-                                                                             "1.27.14")
-          end
-
-          single_prompt = @single.is_a?(G::SinglePrompt) ? @single.prompt : @single
-          if @grouped.is_a?(G::GroupedTask)
-            grouped_task = @grouped.prompt
-            grouped_properties = @grouped.non_blob_properties
-          else
-            grouped_task = @grouped
-            grouped_properties = @grouped_properties
-          end
-          ::Weaviate::V1::GenerativeSearch.new(single_response_prompt: single_prompt.to_s,
-                                               grouped_response_task: grouped_task.to_s,
-                                               grouped_properties: grouped_properties)
         end
       end
 

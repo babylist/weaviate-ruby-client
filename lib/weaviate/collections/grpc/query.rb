@@ -20,14 +20,11 @@ module Weaviate
 
         attr_reader :name, :tenant
 
-        def initialize(weaviate_version:, name:, tenant:, consistency_level:, validate_arguments:, uses_125_api:,
-                       uses_127_api:)
+        def initialize(weaviate_version:, name:, tenant:, consistency_level:, validate_arguments:)
           super(weaviate_version: weaviate_version, consistency_level: consistency_level,
                 validate_arguments: validate_arguments)
           @name = name
           @tenant = tenant
-          @uses_125_api = uses_125_api
-          @uses_127_api = uses_127_api
         end
 
         def get(limit: nil, offset: nil, after: nil, filters: nil, sort: nil, return_metadata: nil,
@@ -158,8 +155,8 @@ module Weaviate
 
           ::Weaviate::V1::SearchRequest.new(
             uses_123_api: true,
-            uses_125_api: @uses_125_api,
-            uses_127_api: @uses_127_api,
+            uses_125_api: true,
+            uses_127_api: true,
             collection: @name,
             limit: limit,
             offset: offset,
@@ -170,7 +167,7 @@ module Weaviate
             consistency_level: @consistency_level,
             tenant: @tenant,
             filters: FilterToGRPC.convert(filters),
-            generative: generative&.to_grpc(@weaviate_version),
+            generative: generative&.to_grpc,
             group_by: group_by&.to_grpc,
             rerank: rerank.nil? ? nil : ::Weaviate::V1::Rerank.new(property: rerank.prop, query: rerank.query),
             boost: boost_to_grpc(boost),
