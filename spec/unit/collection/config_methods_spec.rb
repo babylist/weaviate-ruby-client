@@ -343,4 +343,21 @@ RSpec.describe Weaviate::Collections::Config::ConfigMethods do
       expect(quantizer.rescore_factor).to eq(rescore_factor)
     end
   end
+
+  %i[collection_config_from_json collection_config_simple_from_json].each do |parser|
+    [
+      ["reranker-typesafeai", "TYPESAFEAI", "jev-latest"],
+      ["reranker-openai", "OPENAI", "gpt-6-luna"]
+    ].each do |mod, expected, model|
+      it "test_collection_config_from_json_with_decision_rerankers[#{parser}-#{mod}]" do
+        schema = full_schema("TestDecisionRerankers")
+        schema["moduleConfig"] = { mod => { "model" => model } }
+
+        parsed = cm.public_send(parser, schema)
+
+        expect(parsed.reranker_config.reranker).to eq(c::Rerankers.const_get(expected))
+        expect(parsed.reranker_config.model).to eq({ "model" => model })
+      end
+    end
+  end
 end

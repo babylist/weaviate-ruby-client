@@ -573,6 +573,36 @@ RSpec.describe "collection config" do # rubocop:disable RSpec/DescribeClass
           },
       ],
       [
+          c::Configure::Reranker.typesafeai(),
+          {
+              "reranker-typesafeai" => {},
+          },
+      ],
+      [
+          c::Configure::Reranker.typesafeai(model: "jev-latest", base_url: "https://api.typesafe.ai"),
+          {
+              "reranker-typesafeai" => {
+                  "model" => "jev-latest",
+                  "baseURL" => "https://api.typesafe.ai/",
+              },
+          },
+      ],
+      [
+          c::Configure::Reranker.openai(),
+          {
+              "reranker-openai" => {},
+          },
+      ],
+      [
+          c::Configure::Reranker.openai(model: "gpt-6-luna", base_url: "https://api.openai.com"),
+          {
+              "reranker-openai" => {
+                  "model" => "gpt-6-luna",
+                  "baseURL" => "https://api.openai.com/",
+              },
+          },
+      ],
+      [
           c::Configure::Reranker.transformers(),
           {
               "reranker-transformers" => {},
