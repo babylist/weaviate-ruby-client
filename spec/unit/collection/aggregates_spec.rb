@@ -72,4 +72,18 @@ RSpec.describe Weaviate::Collections::Aggregate::GQLBuilder do
                     '{path: ["b"] operator: Equal valueBoolean: true}]} hybrid:{query: "hi", alpha: 0.5, ' \
                     'properties: ["a","b"]}){}}}')
   end
+
+  [
+    [{}, true],
+    [{ count: true }, false],
+    [{ top_occurrences_count: true }, true],
+    [{ top_occurrences_value: true }, true],
+    [{ count: true, top_occurrences_value: true }, true],
+    [{ top_occurrences_count: true, top_occurrences_value: true }, true]
+  ].each do |kwargs, top_occurences|
+    it "test_text_metrics_request_top_occurrences[#{kwargs}]" do
+      text = Weaviate::Classes::Aggregate::Metrics.new("text").text(**kwargs).to_grpc.text
+      expect(text.top_occurences).to be(top_occurences)
+    end
+  end
 end

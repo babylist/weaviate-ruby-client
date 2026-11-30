@@ -35,7 +35,8 @@ module Weaviate
 
         def to_grpc
           Agg.new(property: property_name,
-                  text: Agg::Text.new(count: count, top_occurences: top_occurrences_count, top_occurences_limit: limit))
+                  text: Agg::Text.new(count: count, top_occurences: top_occurrences_count || top_occurrences_value,
+                                     top_occurences_limit: limit))
         end
       end
 
