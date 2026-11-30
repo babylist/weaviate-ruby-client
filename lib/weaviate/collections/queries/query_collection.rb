@@ -51,7 +51,8 @@ module Weaviate
 
         def hybrid(query, alpha: nil, vector: nil, query_properties: nil, fusion_type: nil, max_vector_distance: nil,
                    limit: nil, offset: nil, bm25_operator: nil, auto_limit: nil, filters: nil, group_by: nil,
-                   rerank: nil, boost: nil, diversity_selection: nil, target_vector: nil, include_vector: false,
+                   rerank: nil, boost: nil, diversity_selection: nil, target_vector: nil, vector_index_params: nil,
+                   include_vector: false,
                    return_metadata: nil, return_properties: nil, return_references: nil)
           search(:hybrid, query, call_kwargs(binding, __method__))
         end
@@ -59,35 +60,35 @@ module Weaviate
         def near_vector(near_vector, certainty: nil, distance: nil, limit: nil, offset: nil, auto_limit: nil,
                         filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil, include_vector: false,
                         return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           search(:near_vector, near_vector, call_kwargs(binding, __method__))
         end
 
         def near_object(near_object, certainty: nil, distance: nil, limit: nil, offset: nil, auto_limit: nil,
                         filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil, include_vector: false,
                         return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           search(:near_object, near_object, call_kwargs(binding, __method__))
         end
 
         def near_text(query, certainty: nil, distance: nil, move_to: nil, move_away: nil, limit: nil, offset: nil,
                       auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                       include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                      diversity_selection: nil)
+                      diversity_selection: nil, vector_index_params: nil)
           search(:near_text, query, call_kwargs(binding, __method__))
         end
 
         def near_image(near_image, certainty: nil, distance: nil, limit: nil, offset: nil, auto_limit: nil,
                        filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil, include_vector: false,
                        return_metadata: nil, return_properties: nil, return_references: nil,
-                       diversity_selection: nil)
+                       diversity_selection: nil, vector_index_params: nil)
           search(:near_image, near_image, call_kwargs(binding, __method__))
         end
 
         def near_media(media, media_type, certainty: nil, distance: nil, limit: nil, offset: nil, auto_limit: nil,
                        filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil, include_vector: false,
                        return_metadata: nil, return_properties: nil, return_references: nil,
-                       diversity_selection: nil)
+                       diversity_selection: nil, vector_index_params: nil)
           search(:near_media, [media, media_type], call_kwargs(binding, __method__))
         end
 
@@ -138,7 +139,8 @@ module Weaviate
         def hybrid(query, single_prompt: nil, grouped_task: nil, grouped_properties: nil, generative_provider: nil,
                    alpha: nil, vector: nil, query_properties: nil, fusion_type: nil, max_vector_distance: nil,
                    limit: nil, offset: nil, bm25_operator: nil, auto_limit: nil, filters: nil, group_by: nil,
-                   rerank: nil, boost: nil, diversity_selection: nil, target_vector: nil, include_vector: false,
+                   rerank: nil, boost: nil, diversity_selection: nil, target_vector: nil, vector_index_params: nil,
+                   include_vector: false,
                    return_metadata: nil, return_properties: nil, return_references: nil)
           search(:hybrid, query, call_kwargs(binding, __method__))
         end
@@ -147,7 +149,7 @@ module Weaviate
                         generative_provider: nil, certainty: nil, distance: nil, limit: nil, offset: nil,
                         auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                         include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           search(:near_vector, near_vector, call_kwargs(binding, __method__))
         end
 
@@ -155,7 +157,7 @@ module Weaviate
                         generative_provider: nil, certainty: nil, distance: nil, limit: nil, offset: nil,
                         auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                         include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           search(:near_object, near_object, call_kwargs(binding, __method__))
         end
 
@@ -163,7 +165,7 @@ module Weaviate
                       certainty: nil, distance: nil, move_to: nil, move_away: nil, limit: nil, offset: nil,
                       auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                       include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                      diversity_selection: nil)
+                      diversity_selection: nil, vector_index_params: nil)
           search(:near_text, query, call_kwargs(binding, __method__))
         end
 
@@ -171,7 +173,7 @@ module Weaviate
                        generative_provider: nil, certainty: nil, distance: nil, limit: nil, offset: nil,
                        auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                        include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                       diversity_selection: nil)
+                       diversity_selection: nil, vector_index_params: nil)
           search(:near_image, near_image, call_kwargs(binding, __method__))
         end
 
@@ -179,7 +181,7 @@ module Weaviate
                        generative_provider: nil, certainty: nil, distance: nil, limit: nil, offset: nil,
                        auto_limit: nil, filters: nil, group_by: nil, rerank: nil, boost: nil, target_vector: nil,
                        include_vector: false, return_metadata: nil, return_properties: nil, return_references: nil,
-                       diversity_selection: nil)
+                       diversity_selection: nil, vector_index_params: nil)
           search(:near_media, [media, media_type], call_kwargs(binding, __method__))
         end
 
