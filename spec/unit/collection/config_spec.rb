@@ -573,6 +573,36 @@ RSpec.describe "collection config" do # rubocop:disable RSpec/DescribeClass
           },
       ],
       [
+          c::Configure::Reranker.typesafeai(),
+          {
+              "reranker-typesafeai" => {},
+          },
+      ],
+      [
+          c::Configure::Reranker.typesafeai(model: "jev-latest", base_url: "https://api.typesafe.ai"),
+          {
+              "reranker-typesafeai" => {
+                  "model" => "jev-latest",
+                  "baseURL" => "https://api.typesafe.ai/",
+              },
+          },
+      ],
+      [
+          c::Configure::Reranker.openai(),
+          {
+              "reranker-openai" => {},
+          },
+      ],
+      [
+          c::Configure::Reranker.openai(model: "gpt-6-luna", base_url: "https://api.openai.com"),
+          {
+              "reranker-openai" => {
+                  "model" => "gpt-6-luna",
+                  "baseURL" => "https://api.openai.com/",
+              },
+          },
+      ],
+      [
           c::Configure::Reranker.transformers(),
           {
               "reranker-transformers" => {},
@@ -1117,5 +1147,22 @@ RSpec.describe "collection config" do # rubocop:disable RSpec/DescribeClass
       merged = rc.merge_with_existing(existing)
       expect(merged["stopwordPresets"]).to eq({ "fr" => %w[le la] })
     end
+  end
+
+  { "pq" => :pq, "bq" => :bq, "sq" => :sq, "rq" => :rq }.each do |name, factory|
+    it "test_vector_config_hnsw_quantizer_rescore_factor[#{name}]" do
+      quantizer = c::Configure::VectorIndex::Quantizer.public_send(factory, rescore_limit: 123, rescore_factor: 2.5)
+      vi_dict = c::Configure::VectorIndex.hnsw(quantizer: quantizer).to_dict
+
+      expect(vi_dict[name]["rescoreLimit"]).to eq(123)
+      expect(vi_dict[name]["rescoreFactor"]).to eq(2.5)
+    end
+  end
+
+  it "test_vector_config_hnsw_quantizer_rescore_factor_omitted_by_default" do
+    vi_dict = c::Configure::VectorIndex.hnsw(quantizer: c::Configure::VectorIndex::Quantizer.pq).to_dict
+
+    expect(vi_dict["pq"]).not_to have_key("rescoreLimit")
+    expect(vi_dict["pq"]).not_to have_key("rescoreFactor")
   end
 end

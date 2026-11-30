@@ -54,22 +54,10 @@ module Weaviate
       false
     end
 
-    def check_is_at_least_1_25_0(feature)
-      raise Exceptions::WeaviateUnsupportedFeatureError.new(feature, to_s, "1.25.0") unless is_at_least(1, 25, 0)
-    end
-
-    def check_is_at_least_1_32_0(feature)
-      raise Exceptions::WeaviateUnsupportedFeatureError.new(feature, to_s, "1.32.0") unless is_at_least(1, 32, 0)
-    end
-
     def check_is_at_least(major, minor, patch, feature)
       return if is_at_least(major, minor, patch)
 
       raise Exceptions::WeaviateUnsupportedFeatureError.new(feature, to_s, "#{major}.#{minor}.#{patch}")
-    end
-
-    def supports_tenants_get_grpc
-      is_at_least(1, 25, 0)
     end
   end
 end

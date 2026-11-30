@@ -59,27 +59,6 @@ RSpec.describe "collection.aggregate against a mock Weaviate" do
     end
   end
 
-  it "uses GraphQL for Weaviate < 1.29" do
-    httpserver.clear
-    httpserver.expect_request("/v1/.well-known/ready").respond_with_json({})
-    httpserver.expect_request("/v1/meta").respond_with_json({ "version" => "1.28.0" })
-    sent = nil
-    httpserver.expect_request("/v1/graphql", method: "POST").respond_with_handler do |req|
-      sent = req.json["query"]
-      [200, { "content-type" => "application/json" },
-       JSON.generate({ "data" => { "Aggregate" => { "Article" => [
-         { "meta" => { "count" => 4 }, "views" => { "count" => 4, "sum" => 10 } }
-       ] } } })]
-    end
-    connect_mock_client do |client|
-      res = client.collections.use("Article").aggregate.over_all(
-        return_metrics: A::Metrics.new("views").integer(count: true, sum_: true)
-      )
-      expect(res.total_count).to eq(4)
-      expect(res.properties["views"].sum_).to eq(10)
-    end
-    expect(sent).to eq("{Aggregate{Article{meta{count}views { count      sum }}}}")
-  end
 
   it "collection.length uses aggregate.over_all" do
     grpc_impl do

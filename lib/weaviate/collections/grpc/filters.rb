@@ -136,65 +136,6 @@ module Weaviate
           )
         end
       end
-
-      # Port of weaviate.collections.filters._FilterToREST: converts a filter into the
-      # REST/GraphQL `where` JSON shape.
-      module FilterToREST
-        Q = ::Weaviate::Classes::Query
-
-        module_function
-
-        def convert(weav_filter)
-          return value_filter(weav_filter) if weav_filter.is_a?(Q::FilterValue)
-
-          {
-            "operator" => weav_filter.operator,
-            "operands" => weav_filter.filters.filter_map { |f| convert(f) }
-          }
-        end
-
-        def value_filter(weav_filter)
-          { "operator" => weav_filter.operator, "path" => to_path(weav_filter.target),
-            **parse_filter(weav_filter.value) }
-        end
-
-        def to_path(target)
-          case target
-          when String then [target]
-          when Q::SingleTargetRef
-            raise ::Weaviate::Exceptions::WeaviateInvalidInputError,
-                  "Cannot use Filter.by_ref() in the aggregate API currently. Instead use " \
-                  "Filter.by_ref_multi_target() and specify the target collection explicitly."
-          when Q::MultiTargetRef
-            [target.link_on, target.target_collection, *to_path(target.target)]
-          else
-            raise ArgumentError, "Unknown filter target: #{target.inspect}"
-          end
-        end
-
-        def parse_filter(value)
-          return { "valueText" => value } if value.is_a?(String)
-          return { "valueDate" => ::Weaviate::Util.datetime_to_string(value) } if FilterToGRPC.time?(value)
-          return { "valueBoolean" => value } if [true, false].include?(value)
-          return { "valueInt" => value } if value.is_a?(Integer)
-          return { "valueNumber" => value } if value.is_a?(Float)
-
-          values = FilterToGRPC.to_value_list(value)
-          unless values.nil?
-            raise ::Weaviate::Exceptions::WeaviateInvalidInputError, Q::EMPTY_LIST_FILTER_MSG if values.empty?
-
-            first = values[0]
-            return { "valueTextArray" => values } if first.is_a?(String)
-            if FilterToGRPC.time?(first)
-              return { "valueDateArray" => values.map { |v| ::Weaviate::Util.datetime_to_string(v) } }
-            end
-            return { "valueBooleanArray" => values } if [true, false].include?(first)
-            return { "valueIntArray" => values } if first.is_a?(Integer)
-            return { "valueNumberArray" => values } if first.is_a?(Float)
-          end
-          raise ArgumentError, "Unknown filter value type: #{value.class}"
-        end
-      end
     end
   end
 end

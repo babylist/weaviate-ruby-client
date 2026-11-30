@@ -28,10 +28,8 @@ module Weaviate
 
         # The request builder (rebuilt per call so it always uses the connection's current server version).
         def query_grpc
-          version = @connection.weaviate_version
-          G::QueryGRPC.new(weaviate_version: version, name: @name, tenant: @tenant,
-                           consistency_level: @consistency_level, validate_arguments: @validate_arguments,
-                           uses_125_api: version.is_at_least(1, 25, 0), uses_127_api: version.is_at_least(1, 27, 0))
+          G::QueryGRPC.new(weaviate_version: @connection.weaviate_version, name: @name, tenant: @tenant,
+                           consistency_level: @consistency_level, validate_arguments: @validate_arguments)
         end
 
         # ---- response conversion -------------------------------------------------
@@ -170,10 +168,6 @@ module Weaviate
                     end
             [vec.name, value]
           end
-        end
-
-        def extract_generated_from_metadata(add_props)
-          add_props.generative_present ? add_props.generative : nil
         end
 
         def extract_generated_from_generative(generative)
@@ -320,11 +314,10 @@ module Weaviate
 
         def result_to_generative_object(props, meta, gen, options)
           meta ||= ::Weaviate::V1::MetadataResult.new
-          uses_127_api = @connection.weaviate_version.is_at_least(1, 27, 0)
           OG::GenerativeObject.new(
             **object_fields(props, meta, options),
             metadata: options.include_metadata ? extract_metadata_for_object(meta) : OQ::MetadataReturn.new,
-            generated: uses_127_api ? extract_generated_from_generative(gen) : extract_generated_from_metadata(meta),
+            generated: extract_generated_from_generative(gen),
             generative: extract_generative_single(gen)
           )
         end

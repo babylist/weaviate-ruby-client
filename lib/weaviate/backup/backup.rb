@@ -48,7 +48,6 @@ module Weaviate
         payload["config"] = config.to_dict unless config.nil?
 
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCreate dynamic backup location")
           payload["config"] ||= {}
           payload["config"].merge!(backup_location.to_dict)
         end
@@ -82,7 +81,6 @@ module Weaviate
         backup_id, backend = Backup.get_and_validate_get_status(backup_id: backup_id, backend: backend)
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCreateStatus dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -115,7 +113,6 @@ module Weaviate
         config_payload = config.nil? ? {} : config.to_dict
 
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigRestore dynamic backup location")
           payload["config"] ||= {}
           config_payload.merge!(backup_location.to_dict)
         end
@@ -153,7 +150,6 @@ module Weaviate
         backup_id, backend = Backup.get_and_validate_get_status(backup_id: backup_id, backend: backend)
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigRestore status dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -174,7 +170,6 @@ module Weaviate
         path = "/backups/#{backend}/#{backup_id}#{operation == "restore" ? "/restore" : ""}"
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCancel dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -258,13 +253,6 @@ module Weaviate
       end
 
       private
-
-      def check_backup_location_version(feature)
-        version = @connection.weaviate_version
-        return unless version.is_lower_than(1, 27, 2)
-
-        raise ::Weaviate::Exceptions::WeaviateUnsupportedFeatureError.new(feature, version.to_s, "1.27.2")
-      end
     end
   end
 end

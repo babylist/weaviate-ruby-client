@@ -35,13 +35,6 @@ module Weaviate
         def objects_list = @objects
         def concepts_list = @concepts
 
-        def to_gql_payload
-          payload = { "force" => force }
-          payload["objects"] = @objects.map { |obj| { "id" => obj } } unless @objects.nil?
-          payload["concepts"] = @concepts unless @concepts.nil?
-          payload
-        end
-
         def ==(other)
           other.is_a?(Move) && other.force == force && other.objects_list == objects_list &&
             other.concepts_list == concepts_list
@@ -160,6 +153,93 @@ module Weaviate
       class Rerank < ::Weaviate::Model
         attribute :prop
         attribute :query, default: nil
+      end
+
+      # Raised when per-request vector index params are invalid (pydantic ValidationError).
+      class ValidationError < ArgumentError; end
+
+      # The per-request vector index knobs as sent on the wire (Python `_VectorIndexParams`).
+      #
+      # Build one with `VectorIndexParams.hnsw` or `VectorIndexParams.hfresh`. Values are validated on
+      # assignment too, so a bad value fails where it is set rather than at query time.
+      class VectorIndexParamsInternal < ::Weaviate::Model
+        UINT32_MAX = (2**32) - 1
+
+        attribute :ef, default: nil
+        attribute :search_probe, default: nil
+        attribute :filter_strategy, default: nil
+
+        def after_initialize
+          self.ef = @ef
+          self.search_probe = @search_probe
+          self.filter_strategy = @filter_strategy
+        end
+
+        def ef=(value)
+          @ef = self.class.check_uint32("ef", value)
+        end
+
+        def search_probe=(value)
+          @search_probe = self.class.check_uint32("search_probe", value)
+        end
+
+        def filter_strategy=(value)
+          unless value.nil? || ::Weaviate::Classes::Config::VectorFilterStrategy.include?(value)
+            raise ValidationError, "filter_strategy must be one of " \
+                                   "#{::Weaviate::Classes::Config::VectorFilterStrategy.values.inspect}, " \
+                                   "but got #{value.inspect}"
+          end
+
+          @filter_strategy = value
+        end
+
+        def self.check_uint32(name, value)
+          return value if value.nil? || (value.is_a?(Integer) && value.between?(0, UINT32_MAX))
+
+          raise ValidationError, "#{name} must be an Integer between 0 and #{UINT32_MAX}, but got #{value.inspect}"
+        end
+      end
+
+      # What `VectorIndexParams.hnsw` and `VectorIndexParams.hfresh` return; the type of `vector_index_params`.
+      VectorIndexParamsReturn = VectorIndexParamsInternal
+
+      # Per-request tuning of the vector index search, passed as `vector_index_params`.
+      #
+      # Overrides the collection's vector index settings for one query only. Build the params with the
+      # constructor named after the collection's index type: `hnsw` for an HNSW index (and for the HNSW
+      # stage of a dynamic index), `hfresh` for an HFresh index; a flat index has no per-request knobs.
+      # `nil` keeps the collection's configured value.
+      #
+      # Pass one object to `vector_index_params` to apply it to every target vector, or a Hash
+      # `{ target_vector_name => params }` to tune the targets of a multi-target search separately;
+      # targets missing from the Hash keep the collection's configuration.
+      #
+      # Requires Weaviate >= 1.42.0; on older servers the client raises `WeaviateUnsupportedFeatureError`
+      # before sending the request.
+      class VectorIndexParams
+        def initialize(*_args, **_kwargs)
+          raise TypeError, "VectorIndexParams cannot be instantiated. " \
+                           "Use VectorIndexParams.hnsw(...) or VectorIndexParams.hfresh(...)."
+        end
+
+        class << self
+          # Params for an HNSW index (or the HNSW stage of a dynamic index).
+          #
+          # ef: layer-0 beam width for this request. The server uses max(ef, limit) and rejects values
+          #   above its HNSW_MAX_SEARCH_EF cap. nil or 0 keeps the collection's ef.
+          # filter_strategy: VectorFilterStrategy for the filtered graph walk of this request.
+          def hnsw(ef: nil, filter_strategy: nil)
+            VectorIndexParamsInternal.new(ef: ef, filter_strategy: filter_strategy)
+          end
+
+          # Params for an HFresh index.
+          #
+          # search_probe: number of centroid postings visited for this request. The server uses
+          #   max(search_probe, limit) and rejects values above its HFRESH_MAX_SEARCH_PROBE cap.
+          def hfresh(search_probe: nil)
+            VectorIndexParamsInternal.new(search_probe: search_probe)
+          end
+        end
       end
 
       # ---- Boost ---------------------------------------------------------------
@@ -442,7 +522,7 @@ module Weaviate
           MultiTargetVectorJoinEnum::MINIMUM => :COMBINATION_METHOD_TYPE_MIN
         }.freeze
 
-        def to_grpc_target_vector(_version = nil)
+        def to_grpc_target_vector
           weights_grpc = []
           targets = target_vectors
           unless weights.nil?

@@ -136,16 +136,6 @@ RSpec.describe Weaviate::Util do
     expect(described_class.parse_version_string("v2.05.5")).to eq([2, 5])
   end
 
-  major, minor = described_class.parse_version_string(described_class::MINIMUM_NO_WARNING_VERSION)
-  {
-    "v#{major - 1}.#{minor - 1}.1" => true, "v#{major - 1}.#{minor + 1}.2" => true, "v#{major}.#{minor - 1}.3" => true,
-    described_class::MINIMUM_NO_WARNING_VERSION => false, "v#{major}.#{minor + 1}.0" => false,
-    "v#{major + 1}.#{minor - 1}.0" => false, "v#{major + 1}.#{minor + 1}.0" => false
-  }.each do |version, too_old|
-    it "test_is_weaviate_too_old #{version}" do
-      expect(described_class.is_weaviate_too_old(version)).to be(too_old)
-    end
-  end
 
   {
     "2023-01-15T14:30:45.123456Z" => Time.utc(2023, 1, 15, 14, 30, Rational(45_123_456, 1_000_000)),
@@ -178,9 +168,4 @@ RSpec.describe Weaviate::Util do
     end
   end
 
-  [['"', '\\"'], ['\\"', '\\"'], ['\\\\"', '\\\\\\"'], ['\\\\\\"', '\\\\\\"']].each do |in_str, out_str|
-    it "test_sanitize_str #{in_str}" do
-      expect(described_class.sanitize_str(in_str)).to eq("\"#{out_str}\"")
-    end
-  end
 end

@@ -53,28 +53,21 @@ module Weaviate
 
         # Return all tenants of this collection as a Hash of name => Tenant.
         def get
-          @connection.weaviate_version.supports_tenants_get_grpc ? get_with_grpc : get_with_rest
+          get_with_grpc
         end
 
         # Return the named tenants (names or Tenant objects) as a Hash of name => Tenant. Tenants that do not
         # exist are not included.
         def get_by_names(tenants)
-          @connection.weaviate_version.check_is_at_least_1_25_0("The 'get_by_names' method")
           H.validate_input([[[:list_of, String, T::Tenant]], "names", tenants]) if @validate_arguments
           get_with_grpc(tenants: tenants)
         end
 
         # Return a specific tenant, or nil if it does not exist.
         def get_by_name(tenant)
-          @connection.weaviate_version.check_is_at_least_1_25_0("The 'get_by_name' method")
           H.validate_input([[String, T::Tenant], "tenant", tenant]) if @validate_arguments
           name = tenant_name(tenant)
-          if @connection.weaviate_version.is_lower_than(1, 28, 0)
-            # such versions don't have RBAC so the gRPC filtering issue doesn't exist therein
-            return get_with_grpc(tenants: [name])[name]
-          end
-
-          # >= 1.28.0: use REST as the gRPC API filters out tenants that are not accessible to the user (RBAC)
+          # use REST as the gRPC API filters out tenants that are not accessible to the user (RBAC)
           res = @connection.get("/schema/#{@name}/tenants/#{name}",
                                 error_msg: "Could not get tenant #{name} for collection #{@name}",
                                 status_codes: codes([200, 404], "Get tenant #{name} for collection #{@name}"))
@@ -95,7 +88,6 @@ module Weaviate
 
         # Check if a tenant exists for this collection.
         def exists(tenant)
-          @connection.weaviate_version.check_is_at_least_1_25_0("The 'exists' method")
           H.validate_input([[String, T::Tenant], "tenant", tenant]) if @validate_arguments
           res = @connection.head("/schema/#{@name}/tenants/#{tenant_name(tenant)}",
                                  error_msg: "Could not check if tenant exists for #{@name}",
@@ -138,15 +130,6 @@ module Weaviate
         def codes(ok, error) = ::Weaviate::Connect::ExpectedStatusCodes.new(ok: ok, error: error)
 
         def tenant_name(tenant) = tenant.is_a?(T::TenantBase) ? tenant.name : tenant
-
-        def get_with_rest
-          res = @connection.get("/schema/#{@name}/tenants",
-                                error_msg: "Could not get collection tenants for #{@name}",
-                                status_codes: codes(200, "Get collection tenants for #{@name}"))
-          res.json.to_h do |tenant|
-            [tenant["name"], T::TenantOutput.new(name: tenant["name"], activity_status: tenant["activityStatus"])]
-          end
-        end
 
         def get_with_grpc(tenants: nil)
           names = tenants&.map { |tenant| tenant_name(tenant) }
