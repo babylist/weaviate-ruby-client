@@ -15,6 +15,7 @@ module Weaviate
       attribute :user_id
       attribute :roles
       attribute :groups
+      attribute :user_expires_at, default: nil
     end
 
     class UserBase < ::Weaviate::Model
@@ -24,10 +25,11 @@ module Weaviate
     end
 
     class UserDB < UserBase
-      attribute :active
+      attribute :active # Administratively enabled; expiration does not change this value.
       attribute :created_at, default: nil
       attribute :last_used_time, default: nil
       attribute :api_key_first_letters, default: nil
+      attribute :user_expires_at, default: nil
     end
 
     class UserOIDC < UserBase
@@ -56,7 +58,8 @@ module Weaviate
         user_type: UserTypes.from(user["dbUserType"]),
         created_at: parse_optional_timestamp(user["createdAt"]),
         last_used_time: parse_optional_timestamp(user["lastUsedAt"]),
-        api_key_first_letters: user["apiKeyFirstLetters"]
+        api_key_first_letters: user["apiKeyFirstLetters"],
+        user_expires_at: parse_optional_timestamp(user["expiresAt"])
       )
     end
   end

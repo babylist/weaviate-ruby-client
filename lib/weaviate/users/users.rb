@@ -91,10 +91,33 @@ module Weaviate
       end
 
       # Create a new db user and return its API key (which cannot be retrieved later).
-      def create(user_id:)
-        res = @connection.post("/users/db/#{user_id}", weaviate_object: {}, error_msg: "Could not create user '#{user_id}'",
-                                                       status_codes: codes([201], "Create user"))
+      # +user_expires_at+ (Time): when the user can no longer authenticate (stored in UTC to the millisecond);
+      # nil never expires. Requires Weaviate 1.41+ and a Weaviate license key on the server.
+      def create(user_id:, user_expires_at: nil)
+        payload = {}
+        unless user_expires_at.nil?
+          check_user_expiration_version
+          payload["expiresAt"] = ::Weaviate::Util.datetime_to_string(user_expires_at)
+        end
+        res = @connection.post("/users/db/#{escape(user_id)}", weaviate_object: payload,
+                                                               error_msg: "Could not create user '#{user_id}'",
+                                                               status_codes: codes([201], "Create user"))
         ::Weaviate::Util.decode_json_response_dict(res, "Create user")["apikey"].to_s
+      end
+
+      # Set or remove (+user_expires_at: nil+) the time at which a db user can no longer authenticate.
+      # Requires Weaviate 1.41+ and a Weaviate license key on the server.
+      def update_user_expiration(user_id:, user_expires_at:)
+        check_user_expiration_version
+        payload = if user_expires_at.nil?
+                    { "neverExpires" => true }
+                  else
+                    { "expiresAt" => ::Weaviate::Util.datetime_to_string(user_expires_at) }
+                  end
+        @connection.put("/users/db/#{escape(user_id)}/expiration", weaviate_object: payload,
+                                                                   error_msg: "Could not update the expiration of user '#{user_id}'",
+                                                                   status_codes: codes([200], "Update user expiration"))
+        nil
       end
 
       # Delete a (dynamic) db user. Returns false if it did not exist.
@@ -104,7 +127,7 @@ module Weaviate
         res.status_code == 204
       end
 
-      # Rotate the key of a db user. Returns the new API key.
+      # Rotate the key of a db user. Returns the new API key. The user's expiration carries over to the new key.
       def rotate_key(user_id:)
         res = @connection.post("/users/db/#{user_id}/rotate-key", weaviate_object: {},
                                                                   error_msg: "Could not rotate key for user '#{user_id}'",
@@ -129,21 +152,32 @@ module Weaviate
       end
 
       # Get all information about a user, or nil if it does not exist.
+      # `active` stays true after the user expires, so compare `user_expires_at` with the current time.
       def get(user_id:, include_last_used_time: false)
-        res = @connection.get("/users/db/#{user_id}", params: { "includeLastUsedTime" => include_last_used_time },
-                                                      error_msg: "Could not get user '#{user_id}'",
-                                                      status_codes: codes([200, 404], "get user"))
+        res = @connection.get("/users/db/#{escape(user_id)}",
+                              params: { "includeLastUsedTime" => include_last_used_time },
+                              error_msg: "Could not get user '#{user_id}'",
+                              status_codes: codes([200, 404], "get user"))
         return nil if res.status_code == 404
 
         ::Weaviate::Users.user_db_from_weaviate(::Weaviate::Util.decode_json_response_dict(res, "Get user"))
       end
 
-      # List all DB users.
+      # List all DB users. `active` stays true after a user expires, so compare `user_expires_at` with the current time.
       def list_all(include_last_used_time: false)
         res = @connection.get("/users/db", params: { "includeLastUsedTime" => include_last_used_time },
                                            error_msg: "Could not list all users",
                                            status_codes: codes([200], "list all users"))
         ::Weaviate::Util.decode_json_response_list(res, "Get user").map { |u| ::Weaviate::Users.user_db_from_weaviate(u) }
+      end
+
+      private
+
+      def check_user_expiration_version
+        version = @connection.weaviate_version
+        return unless version.is_lower_than(1, 41, 0)
+
+        raise ::Weaviate::Exceptions::WeaviateUnsupportedFeatureError.new("DB user expiration", version.to_s, "1.41.0")
       end
     end
 
@@ -167,7 +201,8 @@ module Weaviate
         OwnUser.new(
           user_id: user_id,
           roles: parsed["roles"].nil? ? {} : parsed["roles"].to_h { |r| [r["name"], models::Role.from_weaviate_role(r)] },
-          groups: parsed.fetch("groups", [])
+          groups: parsed.fetch("groups", []),
+          user_expires_at: ::Weaviate::Users.parse_optional_timestamp(parsed["expiresAt"])
         )
       end
 
