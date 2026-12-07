@@ -196,6 +196,19 @@ module Weaviate
       string[0].upcase + string[1..]
     end
 
+    # Capitalize the collection name without changing its optional namespace prefix.
+    def normalize_collection_selector(selector)
+      raise TypeError, "Expected a string collection selector, got #{selector.class}." unless selector.is_a?(String)
+
+      parts = selector.split(":", -1)
+      if parts.empty? || parts.length > 2 || parts.include?("")
+        raise ArgumentError, "Invalid collection selector #{selector.inspect}: expected 'name' or 'namespace:name'."
+      end
+
+      parts[-1] = capitalize_first_letter(parts[-1])
+      parts.join(":")
+    end
+
     def check_positive_num(value, arg_name, data_type, include_zero: false)
       unless value.is_a?(data_type) && !(value == true || value == false)
         raise TypeError, "'#{arg_name}' must be of type #{data_type}."
