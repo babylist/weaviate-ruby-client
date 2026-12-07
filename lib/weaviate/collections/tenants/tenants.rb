@@ -51,19 +51,27 @@ module Weaviate
           nil
         end
 
-        # Return all tenants of this collection as a Hash of name => Tenant.
+        # Return all tenants in this collection that the caller has permission to read, as a Hash of
+        # name => Tenant.
         def get
           get_with_grpc
         end
 
-        # Return the named tenants (names or Tenant objects) as a Hash of name => Tenant. Tenants that do not
-        # exist are not included.
+        # Return the requested tenants (one or more names or Tenant objects) that the caller has permission
+        # to read, as a Hash of name => Tenant.
+        #
+        # A missing key can mean that the tenant does not exist or that the caller lacks permission to read
+        # it. Use `get_by_name` to handle a permission denial separately. To list all visible tenants, use
+        # `get` instead of passing an empty list.
         def get_by_names(tenants)
           H.validate_input([[[:list_of, String, T::Tenant]], "names", tenants]) if @validate_arguments
           get_with_grpc(tenants: tenants)
         end
 
-        # Return a specific tenant, or nil if it does not exist.
+        # Return a specific tenant, or nil if Weaviate responds with HTTP 404. A permission denial does not
+        # indicate whether the tenant exists.
+        #
+        # Raises Weaviate::Exceptions::InsufficientPermissionsError if Weaviate denies access (HTTP 403).
         def get_by_name(tenant)
           H.validate_input([[String, T::Tenant], "tenant", tenant]) if @validate_arguments
           name = tenant_name(tenant)
