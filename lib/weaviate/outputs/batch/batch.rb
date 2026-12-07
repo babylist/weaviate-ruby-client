@@ -10,7 +10,12 @@ module Weaviate
       class ErrorObject < ::Weaviate::Model
         attribute :message
         attribute :object_
+        # The UUID of the failed object. If omitted, defaults to the string form of `object_.uuid`.
         attribute :original_uuid, default: nil
+
+        def after_initialize
+          self.original_uuid = object_.uuid.to_s if original_uuid.nil?
+        end
       end
 
       # The error information for a single reference in a batch operation.

@@ -118,6 +118,7 @@ RSpec.describe "batch (mock)" do
     expect(result.errors.length).to eq(2)
     expect(result.uuids.length).to eq(2)
     expect(result.has_errors).to be(true)
+    result.errors.each_value { |failed| expect(failed.original_uuid).to eq(failed.object_.uuid.to_s) }
   end
 
   it "test_ssb_stream_reports_has_errors" do
@@ -128,6 +129,7 @@ RSpec.describe "batch (mock)" do
     end
     expect(collection.batch.failed_objects.length).to eq(2)
     expect(collection.batch.results.objs.has_errors).to be(true)
+    collection.batch.failed_objects.each { |failed| expect(failed.original_uuid).to eq(failed.object_.uuid.to_s) }
   end
 
   it "sends references from an object that failed to import" do
