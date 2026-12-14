@@ -13,7 +13,12 @@ RSpec.describe Weaviate::Collections::Queries::BaseExecutor do
     con
   end
 
-  { "digitalocean" => v1::GenerativeDigitalOceanMetadata, "meta" => v1::GenerativeMetaMetadata }.each do |provider, type|
+  {
+    "digitalocean" => v1::GenerativeDigitalOceanMetadata,
+    "meta" => v1::GenerativeMetaMetadata,
+    "xai" => v1::GenerativeXAIMetadata,
+    "deepseek" => v1::GenerativeDeepseekMetadata
+  }.each do |provider, type|
     [false, true].each do |grouped|
       it "test_metadata_is_preserved_in_generative_results[#{grouped ? "grouped" : "single"}-#{provider}]" do
         executor = described_class.new(connection: connection, name: "Test", validate_arguments: true)
