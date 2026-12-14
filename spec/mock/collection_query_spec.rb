@@ -191,6 +191,35 @@ RSpec.describe "collection query (mock)" do
     end
   end
 
+  context "with a collection selected before connecting" do
+    let(:server_version) { "1.36.7" }
+    let(:client) do
+      params = Weaviate::Connect::ConnectionParams.from_url(MockContext::MOCK_SERVER_URL, MockContext::MOCK_PORT_GRPC)
+      Weaviate::WeaviateClient.new(connection_params: params, skip_init_checks: true)
+    end
+
+    before do
+      httpserver.clear
+      httpserver.expect_request("/v1/meta").respond_with_json({ "version" => server_version })
+    end
+
+    it "test_preconnect_collection_query_builder_uses_connected_server_version" do
+      collection = client.collections.use("Test")
+
+      client.connect
+
+      expect(collection.query.query_grpc.instance_variable_get(:@weaviate_version).to_s).to eq(server_version)
+    end
+
+    it "test_preconnect_collection_aggregate_builder_uses_connected_server_version" do
+      collection = client.collections.use("Test")
+
+      client.connect
+
+      expect(collection.aggregate.send(:grpc).instance_variable_get(:@weaviate_version).to_s).to eq(server_version)
+    end
+  end
+
   describe "timeouts" do
     let(:client) do
       no_auth_mock!
