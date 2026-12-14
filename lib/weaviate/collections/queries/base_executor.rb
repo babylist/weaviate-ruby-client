@@ -97,7 +97,8 @@ module Weaviate
             G::Validator.validate_input([
                                           G::Validator.arg([[:list_of, String, Symbol], Q::MetadataQuery, nil],
                                                            "return_metadata", return_metadata),
-                                          G::Validator.arg([:bool, String, Array], "include_vector", include_vector)
+                                          G::Validator.arg([:bool, String, [:list_of, String]], "include_vector",
+                                                           include_vector)
                                         ])
           end
           ret_md =

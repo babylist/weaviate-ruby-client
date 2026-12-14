@@ -81,7 +81,10 @@ module Weaviate
 
         def self.from_public(public, include_vector)
           vector = [true, false].include?(include_vector) ? include_vector : false
-          vectors = include_vector.is_a?(Array) ? include_vector : nil
+          vectors = case include_vector
+                    when String then [include_vector]
+                    when Array then include_vector
+                    end
           return new(vector: vector, vectors: vectors) if public.nil?
 
           new(vector: vector, vectors: vectors, creation_time_unix: public.creation_time,

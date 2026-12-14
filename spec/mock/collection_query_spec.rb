@@ -172,6 +172,25 @@ RSpec.describe "collection query (mock)" do
     expect(obj.vector).to eq("default" => [1.0, 2.0])
   end
 
+  ["named_vec", ["named_vec"]].each do |include_vector|
+    it "sends a named vector in the metadata request for include_vector: #{include_vector.inspect}" do
+      grpc_impl do
+        attr_reader :request
+
+        def search(req, _call)
+          @request = req
+          Weaviate::V1::SearchReply.new
+        end
+      end
+
+      client.collections.use("Test").query.fetch_objects(include_vector: include_vector)
+
+      metadata = MockGrpcServer.impl.request.metadata
+      expect(metadata.vector).to be(false)
+      expect(metadata.vectors.to_a).to eq(["named_vec"])
+    end
+  end
+
   describe "timeouts" do
     let(:client) do
       no_auth_mock!
