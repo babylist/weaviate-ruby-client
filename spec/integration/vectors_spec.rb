@@ -180,6 +180,11 @@ RSpec.describe "vectors", :integration do
     obj = collection.query.fetch_object_by_id(uuid1, include_vector: %w[title bringYourOwn])
     expect(obj.vector["title"]).not_to be_nil
     expect(obj.vector["bringYourOwn"]).to eq([0.5, 0.25, 0.75])
+
+    ["bringYourOwn", ["bringYourOwn"]].each do |include_vector|
+      obj = collection.query.fetch_object_by_id(uuid1, include_vector: include_vector)
+      expect(obj.vector).to eq("bringYourOwn" => [0.5, 0.25, 0.75])
+    end
   end
 
   it "test_named_vector_with_index_config" do
@@ -345,14 +350,15 @@ RSpec.describe "vectors", :integration do
 
     if server_version.is_lower_than(1, 29, 0)
       # gets checked in the client for validity
-      expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }
-        .to raise_error(exc::WeaviateInvalidInputError)
       expect { collection.query.near_vector([[[1.0, 0.0], [1.0, 0.0]], [1.0, 0.0, 0.0]]) }
         .to raise_error(exc::WeaviateInvalidInputError)
     else
       # throws an error in the server instead as implicit multi vector is understood now as using multi-vectors
-      expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }.to raise_error(exc::WeaviateQueryError)
+      expect { collection.query.near_vector([[1.0, 0.0], [0.0, 1.0]]) }.to raise_error(exc::WeaviateQueryError)
     end
+
+    expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }
+      .to raise_error(exc::WeaviateInvalidInputError)
 
     expect { collection.query.near_vector({ "first" => [1.0, 0.0], "second" => [1.0, 0.0, 0.0] }) }
       .to raise_error(exc::WeaviateInvalidInputError)

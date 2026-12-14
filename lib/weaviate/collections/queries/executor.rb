@@ -57,7 +57,8 @@ module Weaviate
             q.hybrid(query: primary, alpha: kw[:alpha], vector: kw[:vector], properties: kw[:query_properties],
                      fusion_type: kw[:fusion_type], distance: kw[:max_vector_distance],
                      bm25_operator: kw[:bm25_operator], diversity_selection: kw[:diversity_selection],
-                     target_vector: kw[:target_vector], **paging, **search, **common)
+                     target_vector: kw[:target_vector], vector_index_params: kw[:vector_index_params], **paging,
+                     **search, **common)
           when :near_vector
             q.near_vector(near_vector: primary, **near_args(kw), **paging, **search, **common)
           when :near_object
@@ -79,7 +80,7 @@ module Weaviate
 
         def near_args(kw)
           { certainty: kw[:certainty], distance: kw[:distance], target_vector: kw[:target_vector],
-            diversity_selection: kw[:diversity_selection] }
+            diversity_selection: kw[:diversity_selection], vector_index_params: kw[:vector_index_params] }
         end
       end
     end

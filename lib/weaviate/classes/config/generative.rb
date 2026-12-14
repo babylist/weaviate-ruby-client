@@ -294,6 +294,22 @@ module Weaviate
         def self.http_url_fields = [:baseURL]
       end
 
+      class RerankerTypeSafeAIConfig < RerankerProvider
+        reranker_module Rerankers::TYPESAFEAI
+        field :model, :str
+        field :baseURL, :str
+
+        def self.http_url_fields = [:baseURL]
+      end
+
+      class RerankerOpenAIConfig < RerankerProvider
+        reranker_module Rerankers::OPENAI
+        field :model, :str
+        field :baseURL, :str
+
+        def self.http_url_fields = [:baseURL]
+      end
+
       class RerankerContextualAIConfig < RerankerProvider
         reranker_module Rerankers::CONTEXTUALAI
         field :model, :str
@@ -469,6 +485,17 @@ module Weaviate
 
         def nvidia(model: nil, base_url: nil)
           RerankerNvidiaConfig.new(model: model, baseURL: base_url)
+        end
+
+        # The rerank query is a condition the model judges about each object; `rerank_score` is the
+        # probability that it holds. `base_url` is a host without a path (the server appends `/v1/systemone`).
+        def typesafeai(model: nil, base_url: nil)
+          RerankerTypeSafeAIConfig.new(model: model, baseURL: base_url)
+        end
+
+        # Decision reranker; `base_url` is a host without a path (the server appends `/v1/decisions`).
+        def openai(model: nil, base_url: nil)
+          RerankerOpenAIConfig.new(model: model, baseURL: base_url)
         end
 
         def contextualai(model: nil, instruction: nil, top_n: nil)

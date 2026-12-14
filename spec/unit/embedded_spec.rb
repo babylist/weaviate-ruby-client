@@ -71,6 +71,12 @@ RSpec.describe Weaviate::Embedded do
       end
     end
 
+    def latest_redirect(tag)
+      Weaviate::Connect::HTTPResponse.new(
+        302, "", { "location" => "https://github.com/weaviate/weaviate/releases/tag/#{tag}" }
+      )
+    end
+
     def instance(version)
       Weaviate::Embedded::EmbeddedV4.new(
         Weaviate::Embedded::EmbeddedOptions.new(
@@ -133,8 +139,7 @@ RSpec.describe Weaviate::Embedded do
       "latest"
     ].each do |version|
       it "test_known_version_reuses_existing_cache[#{version}]" do
-        allow(described_class).to receive(:http_get)
-          .and_return(Weaviate::Connect::HTTPResponse.new(200, '{"tag_name": "v1.39.7"}'))
+        allow(described_class).to receive(:http_head).and_return(latest_redirect("v1.39.7"))
         inst = instance(version)
         cached = File.join(tmp_path, "bin", "weaviate-v1.39.7-#{Digest::SHA256.hexdigest("v1.39.7")}")
         File.binwrite(cached, "the cached official version")
@@ -149,9 +154,7 @@ RSpec.describe Weaviate::Embedded do
 
     it "test_latest_resolves_current_version_before_reusing_cache" do
       tags = %w[v1.39.7 v1.40.0].each
-      allow(described_class).to receive(:http_get) do
-        Weaviate::Connect::HTTPResponse.new(200, JSON.generate({ "tag_name" => tags.next }))
-      end
+      allow(described_class).to receive(:http_head) { latest_redirect(tags.next) }
       FileUtils.mkdir_p(File.join(tmp_path, "bin"))
       %w[v1.39.7 v1.40.0].each do |tag|
         File.binwrite(File.join(tmp_path, "bin", "weaviate-#{tag}-#{Digest::SHA256.hexdigest(tag)}"), tag)

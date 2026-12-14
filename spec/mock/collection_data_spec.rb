@@ -93,12 +93,14 @@ RSpec.describe "collection data / batch / tenants (mock)" do
           Weaviate::V1::BatchObjectsReply.new
         end
       end
+      submitted_uuid = "00000000-0000-4000-8000-000000000001"
       with_client(additional_config: timeout_config(insert: short)) do |client|
         collection = client.collections.use(mock_class["class"])
-        collection.batch.fixed_size(batch_size: 1) { |batch| batch.add_object({ "what" => "ever" }) }
+        collection.batch.fixed_size(batch_size: 1) { |batch| batch.add_object({ "what" => "ever" }, uuid: submitted_uuid) }
         failed = collection.batch.failed_objects
         expect(failed.length).to eq(1)
         expect(failed[0].message).to include("Deadline Exceeded")
+        expect(failed[0].original_uuid).to eq(submitted_uuid)
       end
     end
   end

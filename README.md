@@ -1,7 +1,7 @@
 # weaviate-client (Ruby)
 
 A Ruby port of the official [Weaviate Python client](https://github.com/weaviate/weaviate-python-client)
-(v4 API, parity with Python client 4.24.1). It talks to Weaviate over REST and gRPC and keeps
+(v4 API, parity with Python client 4.25.1). It talks to Weaviate over REST and gRPC and keeps
 the Python client's namespaces, method names and keyword arguments, so the Python documentation
 applies almost verbatim.
 

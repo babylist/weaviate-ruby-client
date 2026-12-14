@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "google/protobuf/well_known_types"
+require_relative "../grpc/shared"
 require_relative "helpers"
 
 module Weaviate
@@ -114,20 +115,20 @@ module Weaviate
         private
 
         def single_vec(vectors)
-          return nil unless Helpers.is_1d_vector(vectors)
+          return nil unless ::Weaviate::Collections::Grpc.is_1d_vector(vectors)
 
-          Helpers.pack_single(vectors)
+          ::Weaviate::Collections::Grpc::Pack.single(vectors)
         end
 
         def multi_vec(vectors)
-          return nil if vectors.nil? || Helpers.is_1d_vector(vectors)
+          return nil if vectors.nil? || ::Weaviate::Collections::Grpc.is_1d_vector(vectors)
           unless vectors.is_a?(Hash)
             raise ::Weaviate::Exceptions::WeaviateInvalidInputError, "Invalid vectors: #{vectors.inspect}"
           end
 
           vectors.map do |name, vec_or_vecs|
-            bytes, type = Helpers.parse_single_or_multi_vec(vec_or_vecs)
-            ::Weaviate::V1::Vectors.new(name: name.to_s, vector_bytes: bytes, type: type)
+            packing = ::Weaviate::Collections::Grpc::Pack.parse_single_or_multi_vec(vec_or_vecs)
+            ::Weaviate::V1::Vectors.new(name: name.to_s, vector_bytes: packing.bytes_, type: packing.type_)
           end
         end
 

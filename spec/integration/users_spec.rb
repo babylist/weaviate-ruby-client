@@ -277,5 +277,95 @@ module Batch5Specs
         client.users.db.delete(user_id: user_id)
       end
     end
+
+    def skip_unless_user_expiration!(client)
+      skip_if_lower_than!(client, 1, 41, 0)
+      skip("This test requires WEAVIATE_LICENSE_KEY, the server's license key") if ENV["WEAVIATE_LICENSE_KEY"].to_s.empty?
+    end
+
+    # Drops the sub-second part the server does not keep, and uses a non-UTC zone so a round trip
+    # shows that the client sends the offset.
+    def in_days(days)
+      t = Time.now.getlocal("+02:00") + (days * 86_400)
+      Time.at(t.to_i).getlocal("+02:00")
+    end
+
+    it "test_user_expiration" do
+      client = rbac_client
+      skip_unless_user_expiration!(client)
+      # admin-user is a static user from the server's env config, whose key never expires.
+      expect(client.users.get_my_user.user_expires_at).to be_nil
+
+      user_id = unique_user_id(node_name)
+      in_one_day = in_days(1)
+      api_key = client.users.db.create(user_id: user_id, user_expires_at: in_one_day)
+      begin
+        user = client.users.db.get(user_id: user_id)
+        expect(user).not_to be_nil
+        expect(user.user_expires_at).to eq(in_one_day)
+        listed = client.users.db.list_all.find { |u| u.user_id == user_id }
+        expect(listed.user_expires_at).to eq(in_one_day)
+        connect_rbac(api_key) do |client2|
+          expect(client2.users.get_my_user.user_expires_at).to eq(in_one_day)
+        end
+
+        in_two_days = in_days(2)
+        client.users.db.update_user_expiration(user_id: user_id, user_expires_at: in_two_days)
+        expect(client.users.db.get(user_id: user_id).user_expires_at).to eq(in_two_days)
+
+        client.users.db.update_user_expiration(user_id: user_id, user_expires_at: nil)
+        expect(client.users.db.get(user_id: user_id).user_expires_at).to be_nil
+        listed = client.users.db.list_all.find { |u| u.user_id == user_id }
+        expect(listed.user_expires_at).to be_nil
+      ensure
+        client.users.db.delete(user_id: user_id)
+      end
+    end
+
+    it "test_update_user_expiration_on_never_expiring_user" do
+      client = rbac_client
+      skip_unless_user_expiration!(client)
+
+      user_id = unique_user_id(node_name)
+      api_key = client.users.db.create(user_id: user_id)
+      begin
+        expect(client.users.db.get(user_id: user_id).user_expires_at).to be_nil
+        connect_rbac(api_key) { |client2| expect(client2.users.get_my_user.user_expires_at).to be_nil }
+
+        in_one_day = in_days(1)
+        client.users.db.update_user_expiration(user_id: user_id, user_expires_at: in_one_day)
+        expect(client.users.db.get(user_id: user_id).user_expires_at).to eq(in_one_day)
+        connect_rbac(api_key) { |client2| expect(client2.users.get_my_user.user_expires_at).to eq(in_one_day) }
+
+        new_api_key = client.users.db.rotate_key(user_id: user_id)
+        connect_rbac(new_api_key) { |client2| expect(client2.users.get_my_user.user_expires_at).to eq(in_one_day) }
+      ensure
+        client.users.db.delete(user_id: user_id)
+      end
+    end
+
+    it "test_update_user_expiration_of_missing_user" do
+      client = rbac_client
+      skip_unless_user_expiration!(client)
+
+      expect do
+        client.users.db.update_user_expiration(user_id: "I-do-not-exist", user_expires_at: in_days(1))
+      end.to raise_error(Weaviate::Exceptions::UnexpectedStatusCodeError)
+    end
+
+    {
+      "create" => ->(db, at) { db.create(user_id: "expiry-unsupported", user_expires_at: at) },
+      "update_user_expiration" => ->(db, at) { db.update_user_expiration(user_id: "expiry-unsupported", user_expires_at: at) }
+    }.each do |id, call|
+      it "test_user_expiration_unsupported_version[#{id}]" do
+        client = rbac_client
+        unless client.connection.weaviate_version.is_lower_than(1, 41, 0)
+          skip("This test requires a Weaviate version below 1.41.0")
+        end
+
+        expect { call.call(client.users.db, in_days(1)) }
+          .to raise_error(Weaviate::Exceptions::WeaviateUnsupportedFeatureError)
+      end
+    end
   end
 end

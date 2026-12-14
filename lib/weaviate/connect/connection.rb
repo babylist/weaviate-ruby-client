@@ -152,10 +152,10 @@ module Weaviate
           end
         end
 
-        if @weaviate_version.is_lower_than(1, 27, 0)
+        if @weaviate_version.is_lower_than(1, 32, 0)
           @connected = false
           raise Exceptions::WeaviateStartUpError,
-                "Weaviate version #{@weaviate_version} is not supported. Please use Weaviate version 1.27.0 or higher."
+                "Weaviate version #{@weaviate_version} is not supported. Please use Weaviate version 1.32.0 or higher."
         end
 
         unless @skip_init_checks

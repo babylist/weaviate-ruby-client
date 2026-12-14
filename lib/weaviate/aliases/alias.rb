@@ -18,7 +18,6 @@ module Weaviate
       # Get all aliases, optionally only those pointing to +collection+.
       # Returns a Hash of alias name => AliasReturn.
       def list_all(collection: nil)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         error_msg = +"list all aliases"
         error_msg << " for collection #{collection}" unless collection.nil?
@@ -38,7 +37,6 @@ module Weaviate
 
       # Get the given alias, or nil if it does not exist.
       def get(alias_name:)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         res = @connection.get(
           "/aliases/#{alias_name}",
@@ -53,7 +51,6 @@ module Weaviate
 
       # Create an alias for a given collection.
       def create(alias_name:, target_collection:)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         @connection.post(
           "/aliases",
@@ -66,7 +63,6 @@ module Weaviate
 
       # Delete an alias. Returns true if it was deleted, false if it did not exist.
       def delete(alias_name:)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         res = @connection.delete(
           "/aliases/#{alias_name}",
@@ -78,7 +74,6 @@ module Weaviate
 
       # Point an existing alias at a new collection. Returns false if the alias does not exist.
       def update(alias_name:, new_target_collection:)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         res = @connection.put(
           "/aliases/#{alias_name}",
@@ -91,7 +86,6 @@ module Weaviate
 
       # Check if an alias exists.
       def exists(alias_name:)
-        @connection.weaviate_version.check_is_at_least_1_32_0("alias")
 
         res = @connection.get(
           "/aliases/#{alias_name}",

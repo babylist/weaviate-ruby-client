@@ -85,6 +85,8 @@ module Weaviate
         VOYAGEAI = "reranker-voyageai"
         JINAAI = "reranker-jinaai"
         NVIDIA = "reranker-nvidia"
+        TYPESAFEAI = "reranker-typesafeai"
+        OPENAI = "reranker-openai"
       end
 
       # Port of StopwordsPreset

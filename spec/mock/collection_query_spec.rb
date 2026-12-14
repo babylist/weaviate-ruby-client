@@ -172,6 +172,54 @@ RSpec.describe "collection query (mock)" do
     expect(obj.vector).to eq("default" => [1.0, 2.0])
   end
 
+  ["named_vec", ["named_vec"]].each do |include_vector|
+    it "sends a named vector in the metadata request for include_vector: #{include_vector.inspect}" do
+      grpc_impl do
+        attr_reader :request
+
+        def search(req, _call)
+          @request = req
+          Weaviate::V1::SearchReply.new
+        end
+      end
+
+      client.collections.use("Test").query.fetch_objects(include_vector: include_vector)
+
+      metadata = MockGrpcServer.impl.request.metadata
+      expect(metadata.vector).to be(false)
+      expect(metadata.vectors.to_a).to eq(["named_vec"])
+    end
+  end
+
+  context "with a collection selected before connecting" do
+    let(:server_version) { "1.36.7" }
+    let(:client) do
+      params = Weaviate::Connect::ConnectionParams.from_url(MockContext::MOCK_SERVER_URL, MockContext::MOCK_PORT_GRPC)
+      Weaviate::WeaviateClient.new(connection_params: params, skip_init_checks: true)
+    end
+
+    before do
+      httpserver.clear
+      httpserver.expect_request("/v1/meta").respond_with_json({ "version" => server_version })
+    end
+
+    it "test_preconnect_collection_query_builder_uses_connected_server_version" do
+      collection = client.collections.use("Test")
+
+      client.connect
+
+      expect(collection.query.query_grpc.instance_variable_get(:@weaviate_version).to_s).to eq(server_version)
+    end
+
+    it "test_preconnect_collection_aggregate_builder_uses_connected_server_version" do
+      collection = client.collections.use("Test")
+
+      client.connect
+
+      expect(collection.aggregate.send(:grpc).instance_variable_get(:@weaviate_version).to_s).to eq(server_version)
+    end
+  end
+
   describe "timeouts" do
     let(:client) do
       no_auth_mock!

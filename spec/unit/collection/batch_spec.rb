@@ -193,5 +193,14 @@ RSpec.describe "collection batch" do
       expect(proto.vectors.map(&:type)).to eq(%i[VECTOR_TYPE_SINGLE_FP32 VECTOR_TYPE_MULTI_FP32])
       expect(proto.vectors[1].vector_bytes.unpack1("v")).to eq(2)
     end
+
+    it "rejects ragged named multi-vectors" do
+      obj = Weaviate::Classes::Batch::BatchObjectInternal.new(
+        collection: "Test", vector: { "b" => [[1.0, 2.0], [3.0]] }, uuid: uuid4.call,
+        tenant: nil, references: nil, index: 0, properties: nil
+      )
+      expect { grpc.grpc_object(obj) }
+        .to raise_error(Weaviate::Exceptions::WeaviateInvalidInputError, /consistent dimensions/)
+    end
   end
 end

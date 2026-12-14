@@ -5,7 +5,7 @@ RSpec.describe Weaviate::Classes::Query::BM25Operator do
   def builder(version = "1.39.0")
     Weaviate::Collections::Grpc::QueryGRPC.new(weaviate_version: Weaviate::ServerVersion.from_string(version),
                                                name: "Dummy", tenant: nil, consistency_level: nil,
-                                               validate_arguments: true, uses_125_api: true, uses_127_api: true)
+                                               validate_arguments: true)
   end
 
   it "test_and_cross_wired_into_request" do

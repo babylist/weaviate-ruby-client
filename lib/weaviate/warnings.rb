@@ -68,11 +68,6 @@ module Weaviate
              "to refresh. If this does not work, the client will fail to authenticate. Error: #{exc}")
       end
 
-      def weaviate_too_old_vs_latest(server_version)
-        emit("Dep004: You are connected to Weaviate #{server_version}. Please consider upgrading to the latest " \
-             "version. See https://www.weaviate.io/developers/weaviate for details.")
-      end
-
       def weaviate_client_too_old_vs_latest(client_version, latest_version)
         emit("Dep005: You are using weaviate-client version #{client_version}. The latest version is " \
              "#{latest_version}. Consider upgrading.")

@@ -18,7 +18,8 @@ module Weaviate
     DEFAULT_BINARY_PATH = File.join(Dir.home, ".cache/weaviate-embedded/")
     DEFAULT_PERSISTENCE_DATA_PATH = File.join(Dir.home, ".local/share/weaviate")
     GITHUB_RELEASE_DOWNLOAD_URL = "https://github.com/weaviate/weaviate/releases/download/"
-    LATEST_RELEASE_URL = "https://api.github.com/repos/weaviate/weaviate/releases/latest"
+    # Redirects to /releases/tag/<tag>. Unlike the REST API, it has no 60 requests/hour limit per IP.
+    GITHUB_LATEST_RELEASE_URL = "https://github.com/weaviate/weaviate/releases/latest"
 
     DEFAULT_PORT = 8079
     DEFAULT_GRPC_PORT = 50_060
@@ -70,10 +71,12 @@ module Weaviate
         filename
       end
 
-      # Python `httpx.get`: returns a Weaviate::Connect::HTTPResponse.
-      def http_get(url)
+      # Python `httpx.head`: returns a Weaviate::Connect::HTTPResponse without following redirects.
+      def http_head(url)
         uri = URI.parse(url)
-        res = Net::HTTP.get_response(uri)
+        res = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+          http.request(Net::HTTP::Head.new(uri))
+        end
         Connect::HTTPResponse.new(res.code.to_i, res.body, res.each_header.to_h)
       end
 
@@ -232,9 +235,13 @@ module Weaviate
           @parsed_weaviate_version = version_tag
           set_download_url_from_version_tag(version_tag)
         elsif version == "latest"
-          response = Embedded.http_get(LATEST_RELEASE_URL)
-          latest = Util.decode_json_response_dict(response, "get tag of latest weaviate release")
-          version_tag = latest["tag_name"]
+          response = Embedded.http_head(GITHUB_LATEST_RELEASE_URL)
+          location = response.headers["location"].to_s
+          if response.status_code != 302 || !location.include?("/releases/tag/")
+            raise Exceptions::UnexpectedStatusCodeError.new("get tag of latest weaviate release", response)
+          end
+
+          version_tag = location.split("/").last
           @parsed_weaviate_version = version_tag
           set_download_url_from_version_tag(version_tag)
         else

@@ -17,6 +17,13 @@ module Weaviate
       #
       # +backup_id+ and +backend+ may be passed positionally or as keywords.
       # Returns a BackupReturn.
+      #
+      # For both include and exclude lists, `namespace:collection` preserves the namespace and capitalizes
+      # the first letter of the collection name.
+      #
+      # Raises TypeError if an argument has the wrong type (including a non-string collection selector) or
+      # both +include_collections+ and +exclude_collections+ are nonempty, and ArgumentError if a collection
+      # selector has an empty component or more than one colon.
       def create(backup_id_ = nil, backend_ = nil, backup_id: backup_id_, backend: backend_, include_collections: nil,
                  exclude_collections: nil, incremental_base_backup_id: nil, wait_for_completion: false,
                  config: nil, backup_location: nil, include_roles: nil, include_users: nil)
@@ -48,7 +55,6 @@ module Weaviate
         payload["config"] = config.to_dict unless config.nil?
 
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCreate dynamic backup location")
           payload["config"] ||= {}
           payload["config"].merge!(backup_location.to_dict)
         end
@@ -82,7 +88,6 @@ module Weaviate
         backup_id, backend = Backup.get_and_validate_get_status(backup_id: backup_id, backend: backend)
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCreateStatus dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -98,6 +103,13 @@ module Weaviate
       # Restore a backup of all/per collection Weaviate objects. Returns a BackupReturn.
       #
       # +roles_restore+ / +users_restore+: "noRestore" or "all".
+      #
+      # For both include and exclude lists, `namespace:collection` preserves the namespace and capitalizes
+      # the first letter of the collection name.
+      #
+      # Raises TypeError if an argument has the wrong type (including a non-string collection selector) or
+      # both +include_collections+ and +exclude_collections+ are nonempty, and ArgumentError if a collection
+      # selector has an empty component or more than one colon.
       def restore(backup_id_ = nil, backend_ = nil, backup_id: backup_id_, backend: backend_, include_collections: nil,
                   exclude_collections: nil, roles_restore: nil, users_restore: nil, wait_for_completion: false,
                   config: nil, backup_location: nil, overwrite_alias: false)
@@ -115,7 +127,6 @@ module Weaviate
         config_payload = config.nil? ? {} : config.to_dict
 
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigRestore dynamic backup location")
           payload["config"] ||= {}
           config_payload.merge!(backup_location.to_dict)
         end
@@ -153,7 +164,6 @@ module Weaviate
         backup_id, backend = Backup.get_and_validate_get_status(backup_id: backup_id, backend: backend)
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigRestore status dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -174,7 +184,6 @@ module Weaviate
         path = "/backups/#{backend}/#{backup_id}#{operation == "restore" ? "/restore" : ""}"
         params = {}
         unless backup_location.nil?
-          check_backup_location_version("BackupConfigCancel dynamic backup location")
           params.merge!(backup_location.to_dict)
         end
 
@@ -225,8 +234,8 @@ module Weaviate
           raise TypeError, "Either 'include_classes' OR 'exclude_classes' can be set, not both."
         end
 
-        include_classes = include_classes.map { |c| ::Weaviate::Util.capitalize_first_letter(c) }
-        exclude_classes = exclude_classes.map { |c| ::Weaviate::Util.capitalize_first_letter(c) }
+        include_classes = include_classes.map { |c| ::Weaviate::Util.normalize_collection_selector(c) }
+        exclude_classes = exclude_classes.map { |c| ::Weaviate::Util.normalize_collection_selector(c) }
 
         [backup_id.downcase, backend, include_classes, exclude_classes]
       end
@@ -258,13 +267,6 @@ module Weaviate
       end
 
       private
-
-      def check_backup_location_version(feature)
-        version = @connection.weaviate_version
-        return unless version.is_lower_than(1, 27, 2)
-
-        raise ::Weaviate::Exceptions::WeaviateUnsupportedFeatureError.new(feature, version.to_s, "1.27.2")
-      end
     end
   end
 end

@@ -42,7 +42,8 @@ module Weaviate
       def self.is_2d_vector(inputs) # rubocop:disable Naming/PredicatePrefix
         return false unless Validator.list_like?(inputs) && inputs.size.positive?
 
-        is_1d_vector(inputs.to_a[0])
+        first = inputs.to_a[0]
+        is_1d_vector(first) || (Validator.list_like?(first) && first.size.zero?)
       end
 
       # Python _ByteOps: little-endian decoding of the packed arrays Weaviate returns.
@@ -77,8 +78,22 @@ module Weaviate
         end
 
         def multi(vector)
-          rows = vector.to_a.map { |v| Grpc.get_vector_v4(v) }
-          [rows[0].length].pack("v") + Grpc.pack_floats(rows.flatten)
+          rows = vector.to_a
+          error = ::Weaviate::Exceptions::WeaviateInvalidInputError
+          raise error, "Multi-vector embeddings must not be empty." if rows.empty?
+
+          dimension = Grpc.get_vector_v4(rows.first).length
+          raise error, "Multi-vector embeddings must not contain empty vectors." if dimension.zero?
+
+          values = rows.flat_map do |vector_row|
+            row = Grpc.get_vector_v4(vector_row)
+            if row.length != dimension
+              raise error, "Multi-vector embeddings must have consistent dimensions. " \
+                           "Expected dimension #{dimension}, got #{row.length}."
+            end
+            row
+          end
+          [dimension].pack("v") + Grpc.pack_floats(values)
         end
       end
 
@@ -157,7 +172,7 @@ module Weaviate
           case target_vector
           when String, Symbol then [::Weaviate::V1::Targets.new(target_vectors: [target_vector.to_s]), nil]
           when Array then [::Weaviate::V1::Targets.new(target_vectors: target_vector.map(&:to_s)), nil]
-          else [target_vector.to_grpc_target_vector(@weaviate_version), nil]
+          else [target_vector.to_grpc_target_vector, nil]
           end
         end
 
@@ -173,33 +188,6 @@ module Weaviate
           target_vector_to_grpc(target_vector)
         end
 
-        # @deprecated in 1.27.0, included for BC until 1.27.0 is no longer supported.
-        # Returns [vector_per_target Hash or nil, vector_bytes or nil]
-        def vector_per_target(vector, targets, argument_name)
-          invalid = invalid_vector_error(argument_name, vector, nil, multi_target: false)
-          if vector.is_a?(Hash)
-            if targets.nil? || targets.target_vectors.length != vector.length
-              raise ::Weaviate::Exceptions::WeaviateInvalidInputError,
-                    "The number of target vectors must be equal to the number of vectors."
-            end
-            check_vector_keys(vector, targets, argument_name)
-
-            per_target = {}
-            vector.each do |key, value|
-              nv = Grpc.get_vector_v4(value)
-              raise invalid if !nv.is_a?(Array) || nv.empty? || !nv[0].is_a?(Numeric)
-
-              per_target[key.to_s] = Grpc.pack_floats(nv)
-            end
-            [per_target, nil]
-          else
-            raise invalid if vector.is_a?(Q::ListOfVectorsQuery) || !Validator.list_like?(vector) || vector.size.zero?
-            raise ::Weaviate::Exceptions::WeaviateInvalidInputError, NESTED_LIST_MSG unless Grpc.is_1d_vector(vector)
-
-            [nil, Pack.single(vector)]
-          end
-        end
-
         # Returns [Array<Weaviate::V1::VectorForTarget> or nil, vector_bytes or nil, target names or nil]
         def vector_for_target(vector, targets, argument_name)
           invalid = invalid_vector_error(argument_name, vector, targets, multi_target: true)
@@ -210,23 +198,15 @@ module Weaviate
             vec = Grpc.get_vector_v4(val)
             raise invalid if !vec.is_a?(Array) || vec.empty? || !vec[0].is_a?(Numeric)
 
-            vector_for_target << if @weaviate_version.is_lower_than(1, 29, 0)
-                                   ::Weaviate::V1::VectorForTarget.new(name: key, vector_bytes: Pack.single(vec))
-                                 else
-                                   ::Weaviate::V1::VectorForTarget.new(
-                                     name: key,
-                                     vectors: [::Weaviate::V1::Vectors.new(name: key, vector_bytes: Pack.single(vec),
-                                                                           type: :VECTOR_TYPE_SINGLE_FP32)]
-                                   )
-                                 end
+            vector_for_target << ::Weaviate::V1::VectorForTarget.new(
+              name: key,
+              vectors: [::Weaviate::V1::Vectors.new(name: key, vector_bytes: Pack.single(vec),
+                                                    type: :VECTOR_TYPE_SINGLE_FP32)]
+            )
             target_vectors << key
           end
 
           add_2d = lambda do |value, key|
-            if @weaviate_version.is_lower_than(1, 29, 0)
-              value.to_a.each { |v| add_1d.call(v, key) }
-              next
-            end
             vector_for_target << ::Weaviate::V1::VectorForTarget.new(
               name: key,
               vectors: [::Weaviate::V1::Vectors.new(name: key, vector_bytes: Pack.multi(value),
@@ -236,10 +216,6 @@ module Weaviate
           end
 
           add_list_of_vectors = lambda do |value, key|
-            if value.one_dimensional? && @weaviate_version.is_lower_than(1, 29, 0)
-              value.vectors.each { |v| add_1d.call(v, key) }
-              next
-            end
             vectors =
               if value.one_dimensional?
                 [::Weaviate::V1::Vectors.new(name: key, vector_bytes: Pack.multi(value.vectors),
@@ -315,21 +291,14 @@ module Weaviate
           targets, target_vectors = target_vector_to_grpc(target_vector)
 
           near_vector_grpc = nil
-          vector_per_target_tmp = nil
           vector_for_targets = nil
           vectors = nil
           if Grpc.is_1d_vector(near_vector)
-            if @weaviate_version.is_lower_than(1, 29, 0)
-              near_vector_grpc = Pack.single(near_vector)
-            else
-              vectors = [::Weaviate::V1::Vectors.new(vector_bytes: Pack.single(near_vector),
-                                                     type: :VECTOR_TYPE_SINGLE_FP32)]
-            end
-          elsif Grpc.is_2d_vector(near_vector) && @weaviate_version.is_at_least(1, 29, 0)
+            vectors = [::Weaviate::V1::Vectors.new(vector_bytes: Pack.single(near_vector),
+                                                   type: :VECTOR_TYPE_SINGLE_FP32)]
+          elsif Grpc.is_2d_vector(near_vector)
             vectors = [::Weaviate::V1::Vectors.new(vector_bytes: Pack.multi(near_vector),
                                                    type: :VECTOR_TYPE_MULTI_FP32)]
-          elsif @weaviate_version.is_lower_than(1, 27, 0)
-            vector_per_target_tmp, near_vector_grpc = vector_per_target(near_vector, targets, "near_vector")
           else
             vector_for_targets, near_vector_grpc, target_vectors_tmp = vector_for_target(near_vector, targets,
                                                                                          "near_vector")
@@ -344,7 +313,6 @@ module Weaviate
             distance: distance,
             targets: targets,
             target_vectors: target_vectors,
-            vector_per_target: vector_per_target_tmp,
             vector_for_targets: vector_for_targets,
             vectors: vectors,
             selection: diversity_selection_to_grpc(diversity_selection)
@@ -464,7 +432,7 @@ module Weaviate
             # nothing to do
           elsif vector.is_a?(Array) && !vector.empty? && vector[0].is_a?(Float)
             vector_bytes = Grpc.pack_floats(vector) # fast path for simple vector
-          elsif Grpc.is_2d_vector(vector) && @weaviate_version.is_at_least(1, 29, 0)
+          elsif Grpc.is_2d_vector(vector)
             vectors = [::Weaviate::V1::Vectors.new(vector_bytes: Pack.multi(vector), type: :VECTOR_TYPE_MULTI_FP32)]
           elsif vector.is_a?(Q::HybridNearText)
             near_text = ::Weaviate::V1::NearTextSearch.new(
@@ -475,39 +443,26 @@ module Weaviate
               move_to: self.class.parse_move(vector.move_to)
             )
           elsif vector.is_a?(Q::HybridNearVector)
-            vector_per_target_tmp = vector_for_targets_tmp = nil
-            if @weaviate_version.is_lower_than(1, 27, 0)
-              vector_per_target_tmp, vector_bytes_tmp = vector_per_target(vector.vector, targets, "vector")
-            else
-              vector_for_targets_tmp, vector_bytes_tmp, target_vectors_tmp = vector_for_target(vector.vector, targets,
-                                                                                               "vector")
-              unless target_vectors_tmp.nil?
-                targets, target_vectors = recompute_target_vector_to_grpc(target_vector, target_vectors_tmp)
-              end
+            vector_for_targets_tmp, vector_bytes_tmp, target_vectors_tmp = vector_for_target(vector.vector, targets,
+                                                                                             "vector")
+            unless target_vectors_tmp.nil?
+              targets, target_vectors = recompute_target_vector_to_grpc(target_vector, target_vectors_tmp)
             end
             near_vector = ::Weaviate::V1::NearVector.new(
               vector_bytes: vector_bytes_tmp,
               certainty: vector.certainty&.to_f,
               distance: vector.distance&.to_f,
-              vector_per_target: vector_per_target_tmp,
               vector_for_targets: vector_for_targets_tmp
             )
           else
-            vector_per_target_tmp = vector_for_targets_tmp = nil
-            if @weaviate_version.is_lower_than(1, 27, 0)
-              vector_per_target_tmp, vector_bytes_tmp = vector_per_target(vector, targets, "vector")
-            else
-              vector_for_targets_tmp, vector_bytes_tmp, target_vectors_tmp = vector_for_target(vector, targets,
-                                                                                               "vector")
-              targets, target_vectors = if target_vectors_tmp.nil?
-                                          target_vector_to_grpc(target_vector)
-                                        else
-                                          recompute_target_vector_to_grpc(target_vector, target_vectors_tmp)
-                                        end
-            end
-            if vector_per_target_tmp || vector_for_targets_tmp
+            vector_for_targets_tmp, vector_bytes_tmp, target_vectors_tmp = vector_for_target(vector, targets, "vector")
+            targets, target_vectors = if target_vectors_tmp.nil?
+                                        target_vector_to_grpc(target_vector)
+                                      else
+                                        recompute_target_vector_to_grpc(target_vector, target_vectors_tmp)
+                                      end
+            if vector_for_targets_tmp
               near_vector = ::Weaviate::V1::NearVector.new(vector_bytes: vector_bytes_tmp,
-                                                           vector_per_target: vector_per_target_tmp,
                                                            vector_for_targets: vector_for_targets_tmp)
             else
               vector_bytes = vector_bytes_tmp
@@ -516,7 +471,7 @@ module Weaviate
 
           return nil if query.nil? && vector.nil?
 
-          use_alpha_param = @weaviate_version.is_at_least(1, 36, 6)
+          use_alpha_param = @weaviate_version.is_at_least(1, 36, 7)
           alpha_value = alpha.nil? ? nil : alpha.to_f
           ::Weaviate::V1::Hybrid.new(
             properties: properties,

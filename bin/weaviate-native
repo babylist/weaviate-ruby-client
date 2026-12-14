@@ -94,6 +94,7 @@ def start(version)
       "AUTHENTICATION_OIDC_USERNAME_CLAIM" => "email",
       "AUTHENTICATION_OIDC_GROUPS_CLAIM" => "roles"
     )
+    env["LICENSE_KEY"] = ENV["WEAVIATE_LICENSE_KEY"] if ENV["WEAVIATE_LICENSE_KEY"]
   end
   log = File.join(STATE_DIR, "weaviate.log")
   pid = Process.spawn(env, db.weaviate_binary_path, "--host", "127.0.0.1", "--port", PORT.to_s, "--scheme", "http",

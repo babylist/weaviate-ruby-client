@@ -13,7 +13,6 @@ module Weaviate
   # Port of weaviate.util (public helpers + the internal ones used across the client).
   module Util
     UUID_REGEX = /\A\h{8}-?\h{4}-?\h{4}-?\h{4}-?\h{12}\z/
-    MINIMUM_NO_WARNING_VERSION = "v1.16.0"
     MAXIMUM_MINOR_VERSION_DELTA = 3
     NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
 
@@ -197,6 +196,19 @@ module Weaviate
       string[0].upcase + string[1..]
     end
 
+    # Capitalize the collection name without changing its optional namespace prefix.
+    def normalize_collection_selector(selector)
+      raise TypeError, "Expected a string collection selector, got #{selector.class}." unless selector.is_a?(String)
+
+      parts = selector.split(":", -1)
+      if parts.empty? || parts.length > 2 || parts.include?("")
+        raise ArgumentError, "Invalid collection selector #{selector.inspect}: expected 'name' or 'namespace:name'."
+      end
+
+      parts[-1] = capitalize_first_letter(parts[-1])
+      parts.join(":")
+    end
+
     def check_positive_num(value, arg_name, data_type, include_zero: false)
       unless value.is_a?(data_type) && !(value == true || value == false)
         raise TypeError, "'#{arg_name}' must be of type #{data_type}."
@@ -217,12 +229,6 @@ module Weaviate
       str.gsub("\n", " ")
     end
 
-    def sanitize_str(value)
-      value = strip_newlines(value)
-      value = value.gsub(/(?<!\\)((?:\\{2})*)"/) { "#{Regexp.last_match(1)}\\\"" }
-      "\"#{value}\""
-    end
-
     def parse_version_string(ver_str)
       ver_str += ".0" if ver_str.count(".").zero?
       m = /\Av?(\d+)\.(\d+)/.match(ver_str)
@@ -231,10 +237,6 @@ module Weaviate
                              "'(v)x.y.z' (e.g. 'v1.18.2' or '1.18.0')?"
       end
       [m[1].to_i, m[2].to_i]
-    end
-
-    def is_weaviate_too_old(current_version_str) # rubocop:disable Naming/PredicatePrefix
-      (parse_version_string(MINIMUM_NO_WARNING_VERSION) <=> parse_version_string(current_version_str)) == 1
     end
 
     def is_weaviate_client_too_old(current_version_str, latest_version_str) # rubocop:disable Naming/PredicatePrefix

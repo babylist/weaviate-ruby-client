@@ -320,4 +320,44 @@ RSpec.describe Weaviate::Collections::Config::ConfigMethods do
     full = cm.collection_config_from_json(full_schema("TestNoStopwordPresets"))
     expect(full.inverted_index_config.stopword_presets).to be_nil
   end
+
+  [nil, -1, 2.5].each do |rescore_factor|
+    it "test_collection_config_from_json_quantizer_rescore_factor[#{rescore_factor.inspect}]" do
+      index_config = hfresh_config
+      index_config["rq"] = index_config["rq"].merge("rescoreFactor" => rescore_factor) unless rescore_factor.nil?
+      schema = schema_with_vector_config(
+        {
+          "vec" => {
+            "vectorizer" => { "none" => {} },
+            "vectorIndexType" => "hfresh",
+            "vectorIndexConfig" => index_config
+          }
+        }
+      )
+
+      config = cm.collection_config_from_json(schema)
+
+      quantizer = config.vector_config["vec"].vector_index_config.quantizer
+      expect(quantizer).not_to be_nil
+      expect(quantizer.rescore_limit).to eq(350)
+      expect(quantizer.rescore_factor).to eq(rescore_factor)
+    end
+  end
+
+  %i[collection_config_from_json collection_config_simple_from_json].each do |parser|
+    [
+      ["reranker-typesafeai", "TYPESAFEAI", "jev-latest"],
+      ["reranker-openai", "OPENAI", "gpt-6-luna"]
+    ].each do |mod, expected, model|
+      it "test_collection_config_from_json_with_decision_rerankers[#{parser}-#{mod}]" do
+        schema = full_schema("TestDecisionRerankers")
+        schema["moduleConfig"] = { mod => { "model" => model } }
+
+        parsed = cm.public_send(parser, schema)
+
+        expect(parsed.reranker_config.reranker).to eq(c::Rerankers.const_get(expected))
+        expect(parsed.reranker_config.model).to eq({ "model" => model })
+      end
+    end
+  end
 end

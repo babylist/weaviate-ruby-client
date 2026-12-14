@@ -16,6 +16,13 @@ module Weaviate
       #
       # Returns an ExportCreateReturn, or an ExportStatusReturn when +wait_for_completion+ is true
       # and the export completes successfully.
+      #
+      # For both include and exclude lists, `namespace:collection` preserves the namespace and capitalizes
+      # the first letter of the collection name. Export matches exact names; it does not expand wildcard
+      # patterns such as `namespace:*`.
+      #
+      # Raises TypeError if an argument has the wrong type (including a non-string collection selector),
+      # and ArgumentError if a collection selector has an empty component or more than one colon.
       def create(export_id:, backend:, file_format:, include_collections: nil, exclude_collections: nil,
                  wait_for_completion: false)
         check_version
@@ -91,8 +98,8 @@ module Weaviate
         end
 
         [export_id, backend,
-         include_classes.map { |c| ::Weaviate::Util.capitalize_first_letter(c) },
-         exclude_classes.map { |c| ::Weaviate::Util.capitalize_first_letter(c) }]
+         include_classes.map { |c| ::Weaviate::Util.normalize_collection_selector(c) },
+         exclude_classes.map { |c| ::Weaviate::Util.normalize_collection_selector(c) }]
       end
 
       def self.get_and_validate_get_status(export_id:, backend:)

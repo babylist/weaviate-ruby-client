@@ -51,6 +51,21 @@ RSpec.describe Weaviate::Auth do
   end
 end
 
+RSpec.describe Weaviate::Auth, "credential representations" do
+  {
+    api_key: ->(auth) { auth.api_key("SECRET") },
+    bearer_token: ->(auth) { auth.bearer_token("SECRET", refresh_token: "SECRET") },
+    client_credentials: ->(auth) { auth.client_credentials("SECRET", scope: "scope") },
+    client_password: ->(auth) { auth.client_password("user", "SECRET", scope: "scope") }
+  }.each do |type, build|
+    it "test_credentials_repr_omits_secrets[#{type}]" do
+      credentials = build.call(described_class)
+      expect(credentials.inspect).not_to include("SECRET")
+      expect(credentials.to_s).not_to include("SECRET")
+    end
+  end
+end
+
 # Port of test/test_connect_helpers.py
 RSpec.describe Weaviate::ConnectHelpers do
   it "test_connect_to_custom_accepts_string_api_key" do

@@ -1,6 +1,6 @@
 # Porting conventions (weaviate-python-client v4 → Ruby)
 
-Source of truth: `../weaviate-python-client/weaviate` (v4.24.1+). Port the **sync** API only
+Source of truth: `../weaviate-python-client/weaviate` (v4.25.1+). Port the **sync** API only
 (`WeaviateClient`, `Collection`, `_*Sync`/sync executors). The async client, grpc-web/Pyodide,
 v3 GraphQL builders (`weaviate/gql`) and `weaviate/agents` (external package) are out of scope.
 

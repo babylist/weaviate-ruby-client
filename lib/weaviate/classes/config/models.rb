@@ -637,7 +637,7 @@ module Weaviate
       # _VectorIndexQuantizerUpdate (Reconfigure.VectorIndex.Quantizer)
       module VectorIndexQuantizerUpdate
         def self.pq(bit_compression: nil, centroids: nil, encoder_distribution: nil, encoder_type: nil, segments: nil,
-                    training_limit: nil, enabled: true)
+                    training_limit: nil, enabled: true, rescore_limit: nil, rescore_factor: nil)
           ::Weaviate::Warnings.bit_compression_in_pq_config unless bit_compression.nil?
           PQConfigUpdate.new(
             enabled: enabled,
@@ -646,21 +646,25 @@ module Weaviate
             trainingLimit: training_limit,
             encoder: (if !encoder_type.nil? || !encoder_distribution.nil?
                         PQEncoderConfigUpdate.new(type_: encoder_type, distribution: encoder_distribution)
-                      end)
+                      end),
+            rescoreLimit: rescore_limit,
+            rescoreFactor: rescore_factor
           )
         end
 
-        def self.bq(rescore_limit: nil, enabled: true)
-          BQConfigUpdate.new(rescoreLimit: rescore_limit, enabled: enabled)
+        def self.bq(rescore_limit: nil, enabled: true, rescore_factor: nil)
+          BQConfigUpdate.new(rescoreLimit: rescore_limit, rescoreFactor: rescore_factor, enabled: enabled)
         end
 
-        def self.sq(rescore_limit: nil, training_limit: nil, enabled: true)
-          SQConfigUpdate.new(enabled: enabled, rescoreLimit: rescore_limit, trainingLimit: training_limit)
-        end
-
-        def self.rq(rescore_limit: nil, enabled: true, bits: nil, centering: nil, training_limit: nil)
-          RQConfigUpdate.new(enabled: enabled, rescoreLimit: rescore_limit, bits: bits, centering: centering,
+        def self.sq(rescore_limit: nil, training_limit: nil, enabled: true, rescore_factor: nil)
+          SQConfigUpdate.new(enabled: enabled, rescoreLimit: rescore_limit, rescoreFactor: rescore_factor,
                              trainingLimit: training_limit)
+        end
+
+        def self.rq(rescore_limit: nil, enabled: true, bits: nil, centering: nil, training_limit: nil,
+                    rescore_factor: nil)
+          RQConfigUpdate.new(enabled: enabled, rescoreLimit: rescore_limit, rescoreFactor: rescore_factor, bits: bits,
+                             centering: centering, trainingLimit: training_limit)
         end
       end
 

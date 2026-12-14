@@ -27,6 +27,8 @@ RSpec.describe Weaviate::Collections::Queries::QueryCollection do
     expect_invalid { query.fetch_objects(filters: "wrong") }
     expect_invalid { query.fetch_objects(sort: "wrong") }
     expect_invalid { query.fetch_objects(include_vector: 42) }
+    expect { query.fetch_objects(include_vector: ["bringYourOwn", 123]) }
+      .to raise_error(Weaviate::Exceptions::WeaviateInvalidInputError, /include_vector/)
     expect_invalid { query.fetch_objects(return_metadata: 42) }
     expect_invalid { query.fetch_objects(return_properties: 42) }
     expect_invalid { query.fetch_objects(return_references: "wrong") }

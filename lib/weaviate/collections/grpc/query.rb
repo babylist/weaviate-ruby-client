@@ -18,16 +18,23 @@ module Weaviate
           ::Weaviate::Classes::Query::BoostModifier::SQRT => :PROPERTY_VALUE_MODIFIER_SQRT
         }.freeze
 
+        FILTER_STRATEGY_TO_GRPC = {
+          ::Weaviate::Classes::Config::VectorFilterStrategy::SWEEPING => :FILTER_STRATEGY_SWEEPING,
+          ::Weaviate::Classes::Config::VectorFilterStrategy::ACORN => :FILTER_STRATEGY_ACORN,
+          ::Weaviate::Classes::Config::VectorFilterStrategy::PATHSEER => :FILTER_STRATEGY_PATHSEER
+        }.freeze
+
+        # Servers below this version drop the unknown proto field and search with the collection ef,
+        # so the option would be a silent no-op there.
+        VECTOR_INDEX_PARAMS_MIN_VERSION = [1, 42, 0].freeze
+
         attr_reader :name, :tenant
 
-        def initialize(weaviate_version:, name:, tenant:, consistency_level:, validate_arguments:, uses_125_api:,
-                       uses_127_api:)
+        def initialize(weaviate_version:, name:, tenant:, consistency_level:, validate_arguments:)
           super(weaviate_version: weaviate_version, consistency_level: consistency_level,
                 validate_arguments: validate_arguments)
           @name = name
           @tenant = tenant
-          @uses_125_api = uses_125_api
-          @uses_127_api = uses_127_api
         end
 
         def get(limit: nil, offset: nil, after: nil, filters: nil, sort: nil, return_metadata: nil,
@@ -43,11 +50,11 @@ module Weaviate
         def hybrid(query:, alpha: nil, vector: nil, properties: nil, fusion_type: nil, distance: nil, limit: nil,
                    offset: nil, bm25_operator: nil, autocut: nil, filters: nil, group_by: nil, return_metadata: nil,
                    return_properties: nil, return_references: nil, generative: nil, rerank: nil, boost: nil,
-                   diversity_selection: nil, target_vector: nil)
+                   diversity_selection: nil, target_vector: nil, vector_index_params: nil)
           create_request(
             limit: limit, offset: offset, filters: filters, group_by: group_by, metadata: return_metadata,
             return_properties: return_properties, return_references: return_references, generative: generative,
-            rerank: rerank, boost: boost, autocut: autocut,
+            rerank: rerank, boost: boost, autocut: autocut, vector_index_params: vector_index_params,
             hybrid_search: parse_hybrid(query, alpha, vector, properties, bm25_operator, fusion_type, distance,
                                         target_vector, diversity_selection)
           )
@@ -77,11 +84,12 @@ module Weaviate
         def near_vector(near_vector:, certainty: nil, distance: nil, limit: nil, offset: nil, autocut: nil,
                         filters: nil, group_by: nil, generative: nil, rerank: nil, boost: nil, target_vector: nil,
                         return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           create_request(
             limit: limit, offset: offset, filters: filters, metadata: return_metadata,
             return_properties: return_properties, return_references: return_references, generative: generative,
             rerank: rerank, boost: boost, autocut: autocut, group_by: group_by,
+            vector_index_params: vector_index_params,
             near_vector: parse_near_vector(near_vector, certainty, distance, target_vector, diversity_selection)
           )
         end
@@ -89,11 +97,12 @@ module Weaviate
         def near_object(near_object:, certainty: nil, distance: nil, limit: nil, offset: nil, autocut: nil,
                         filters: nil, group_by: nil, generative: nil, rerank: nil, boost: nil, target_vector: nil,
                         return_metadata: nil, return_properties: nil, return_references: nil,
-                        diversity_selection: nil)
+                        diversity_selection: nil, vector_index_params: nil)
           create_request(
             limit: limit, offset: offset, filters: filters, metadata: return_metadata,
             return_properties: return_properties, return_references: return_references, generative: generative,
             rerank: rerank, boost: boost, autocut: autocut, group_by: group_by,
+            vector_index_params: vector_index_params,
             near_object: parse_near_object(near_object, certainty, distance, target_vector, diversity_selection)
           )
         end
@@ -101,11 +110,12 @@ module Weaviate
         def near_text(near_text:, certainty: nil, distance: nil, move_to: nil, move_away: nil, limit: nil,
                       offset: nil, autocut: nil, filters: nil, group_by: nil, generative: nil, rerank: nil,
                       boost: nil, target_vector: nil, return_metadata: nil, return_properties: nil,
-                      return_references: nil, diversity_selection: nil)
+                      return_references: nil, diversity_selection: nil, vector_index_params: nil)
           create_request(
             limit: limit, offset: offset, filters: filters, metadata: return_metadata,
             return_properties: return_properties, return_references: return_references, generative: generative,
             rerank: rerank, boost: boost, autocut: autocut, group_by: group_by,
+            vector_index_params: vector_index_params,
             near_text: parse_near_text(near_text, certainty, distance, move_to, move_away, target_vector,
                                        diversity_selection)
           )
@@ -114,11 +124,12 @@ module Weaviate
         def near_media(media:, type_:, certainty: nil, distance: nil, limit: nil, offset: nil, autocut: nil,
                        filters: nil, group_by: nil, generative: nil, rerank: nil, boost: nil, target_vector: nil,
                        return_metadata: nil, return_properties: nil, return_references: nil,
-                       diversity_selection: nil)
+                       diversity_selection: nil, vector_index_params: nil)
           create_request(
             limit: limit, offset: offset, filters: filters, metadata: return_metadata,
             return_properties: return_properties, return_references: return_references, generative: generative,
             rerank: rerank, boost: boost, autocut: autocut, group_by: group_by,
+            vector_index_params: vector_index_params,
             **parse_media(media, type_, certainty, distance, target_vector, diversity_selection)
           )
         end
@@ -149,17 +160,18 @@ module Weaviate
 
         def create_request(limit: nil, offset: nil, after: nil, filters: nil, metadata: nil, return_properties: nil,
                            return_references: nil, generative: nil, rerank: nil, boost: nil, autocut: nil,
-                           group_by: nil, sort_by: nil, **search)
+                           group_by: nil, sort_by: nil, vector_index_params: nil, **search)
           validate_request(limit, offset, after, filters, metadata, generative, rerank, autocut, group_by,
-                           return_properties, return_references)
+                           return_properties, return_references, vector_index_params)
 
           references_parsed = return_references.nil? ? nil : convert_to_set(return_references)
           properties_parsed = parse_return_properties(return_properties)
+          vector_index_params_grpc, vector_index_params_for_targets = vector_index_params_to_grpc(vector_index_params)
 
           ::Weaviate::V1::SearchRequest.new(
             uses_123_api: true,
-            uses_125_api: @uses_125_api,
-            uses_127_api: @uses_127_api,
+            uses_125_api: true,
+            uses_127_api: true,
             collection: @name,
             limit: limit,
             offset: offset,
@@ -170,10 +182,12 @@ module Weaviate
             consistency_level: @consistency_level,
             tenant: @tenant,
             filters: FilterToGRPC.convert(filters),
-            generative: generative&.to_grpc(@weaviate_version),
+            generative: generative&.to_grpc,
             group_by: group_by&.to_grpc,
             rerank: rerank.nil? ? nil : ::Weaviate::V1::Rerank.new(property: rerank.prop, query: rerank.query),
             boost: boost_to_grpc(boost),
+            vector_index_params: vector_index_params_grpc,
+            vector_index_params_for_targets: vector_index_params_for_targets,
             sort_by: sort_by,
             near_vector: search[:near_vector],
             hybrid_search: search[:hybrid_search],
@@ -190,7 +204,7 @@ module Weaviate
         end
 
         def validate_request(limit, offset, after, filters, metadata, generative, rerank, autocut, group_by,
-                             return_properties, return_references)
+                             return_properties, return_references, vector_index_params)
           return unless @validate_arguments
 
           Validator.validate_input([
@@ -203,6 +217,8 @@ module Weaviate
                                      Validator.arg([Q::Rerank, nil], "rerank", rerank),
                                      Validator.arg([Integer, nil], "autocut", autocut),
                                      Validator.arg([GroupByRequest, nil], "group_by", group_by),
+                                     Validator.arg([Q::VectorIndexParamsInternal, :hash, nil],
+                                                   "vector_index_params", vector_index_params),
                                      Validator.arg([String, Symbol, :bool, Q::QueryNested, Array, nil],
                                                    "return_properties", return_properties),
                                      Validator.arg([Q::QueryReferenceBase, Array, nil],
@@ -218,6 +234,50 @@ module Weaviate
           return_references.each do |ref|
             Validator.validate_input(Validator.arg([Q::QueryReferenceBase], "return_references", ref))
           end
+        end
+
+        # Maps the public option onto the two wire fields: a single params object goes into the
+        # request-wide field; a Hash keyed by target vector name becomes one per-target entry each. An
+        # empty Hash tunes nothing and is treated exactly like nil. Types are checked here too because
+        # validate_arguments: false skips the argument validation.
+        def vector_index_params_to_grpc(params)
+          return [nil, []] if params.nil?
+
+          unless params.is_a?(Q::VectorIndexParamsInternal) || params.is_a?(Hash)
+            raise ::Weaviate::Exceptions::WeaviateInvalidInputError,
+                  "Argument 'vector_index_params' must be built with VectorIndexParams.hnsw or " \
+                  "VectorIndexParams.hfresh, or be a Hash of target vector names to such params, but got #{params.class}"
+          end
+          if params.is_a?(Hash)
+            params.each do |target, target_params|
+              next if (target.is_a?(String) || target.is_a?(Symbol)) && target_params.is_a?(Q::VectorIndexParamsInternal)
+
+              raise ::Weaviate::Exceptions::WeaviateInvalidInputError,
+                    "Argument 'vector_index_params' must map target vector names (String) to params built with " \
+                    "VectorIndexParams.hnsw or VectorIndexParams.hfresh, but got #{target.class} -> #{target_params.class}"
+            end
+            return [nil, []] if params.empty?
+          end
+          if @weaviate_version.is_lower_than(*VECTOR_INDEX_PARAMS_MIN_VERSION)
+            raise ::Weaviate::Exceptions::WeaviateUnsupportedFeatureError.new(
+              "vector_index_params", @weaviate_version.to_s, VECTOR_INDEX_PARAMS_MIN_VERSION.join(".")
+            )
+          end
+          return [single_vector_index_params_to_grpc(params), []] if params.is_a?(Q::VectorIndexParamsInternal)
+
+          [nil, params.map do |target, target_params|
+            ::Weaviate::V1::VectorIndexParamsForTarget.new(
+              target: target.to_s, params: single_vector_index_params_to_grpc(target_params)
+            )
+          end]
+        end
+
+        # nil leaves the proto field unset, which the server reads as the collection default.
+        def single_vector_index_params_to_grpc(params)
+          ::Weaviate::V1::VectorIndexParams.new(
+            **{ ef: params.ef, search_probe: params.search_probe,
+                filter_strategy: params.filter_strategy && FILTER_STRATEGY_TO_GRPC.fetch(params.filter_strategy) }.compact
+          )
         end
 
         def boost_to_grpc(boost)

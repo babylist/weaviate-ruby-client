@@ -12,14 +12,28 @@ module Weaviate
       end
     end
 
-    class ClientCredentials < Model
+    class Credentials < Model
+      def inspect
+        visible = self.class.attribute_names - self.class::SECRET_ATTRIBUTES
+        attrs = visible.map { |name| "#{name}=#{public_send(name).inspect}" }
+        "#<#{([self.class.name] + attrs).join(" ")}>"
+      end
+      alias to_s inspect
+    end
+    private_constant :Credentials
+
+    class ClientCredentials < Credentials
+      SECRET_ATTRIBUTES = %i[client_secret].freeze
+
       attribute :client_secret
       attribute :scope, default: nil
 
       def scope_list = Auth.scope_list(scope)
     end
 
-    class ClientPassword < Model
+    class ClientPassword < Credentials
+      SECRET_ATTRIBUTES = %i[password].freeze
+
       attribute :username
       attribute :password
       attribute :scope, default: nil
@@ -27,7 +41,9 @@ module Weaviate
       def scope_list = Auth.scope_list(scope)
     end
 
-    class BearerToken < Model
+    class BearerToken < Credentials
+      SECRET_ATTRIBUTES = %i[access_token refresh_token].freeze
+
       attribute :access_token
       attribute :expires_in, default: 60
       attribute :refresh_token, default: nil
@@ -37,7 +53,9 @@ module Weaviate
       end
     end
 
-    class APIKey < Model
+    class APIKey < Credentials
+      SECRET_ATTRIBUTES = %i[api_key].freeze
+
       attribute :api_key
     end
 

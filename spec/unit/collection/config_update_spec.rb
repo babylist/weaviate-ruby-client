@@ -283,4 +283,45 @@ RSpec.describe "collection config update" do # rubocop:disable RSpec/DescribeCla
       update.merge_with_existing({ "class" => "Test", "properties" => [] })
     end.to raise_error(invalid_input, /does not exist/)
   end
+
+  it "test_updating_rq_rescore_factor" do
+    schema = hfresh_schema
+    update = c::CollectionConfigUpdate.new(
+      vector_config: c::Reconfigure::Vectors.update(
+        name: "boi",
+        vector_index_config: c::Reconfigure::VectorIndex.hfresh(
+          quantizer: c::Reconfigure::VectorIndex::Quantizer.rq(rescore_factor: 3.5)
+        )
+      )
+    )
+
+    new_schema = update.merge_with_existing(schema)
+
+    rq = new_schema["vectorConfig"]["boi"]["vectorIndexConfig"]["rq"]
+    expect(rq["rescoreFactor"]).to eq(3.5)
+    expect(rq["rescoreLimit"]).to eq(20)
+  end
+
+  decision_rerankers = [%i[typesafeai reranker-typesafeai], %i[openai reranker-openai]]
+
+  decision_rerankers.each do |factory, mod|
+    it "test_reranker_update_replaces_existing_reranker[#{factory}]" do
+      update = c::CollectionConfigUpdate.new(reranker_config: c::Reconfigure::Reranker.public_send(factory))
+      merged = update.merge_with_existing({ "moduleConfig" => { "reranker-cohere" => { "model" => "m" } } })
+      expect(merged["moduleConfig"]).to eq({ mod.to_s => {} })
+    end
+
+    it "test_reranker_update_without_existing_module_config[#{factory}]" do
+      update = c::CollectionConfigUpdate.new(reranker_config: c::Reconfigure::Reranker.public_send(factory))
+      expect(update.merge_with_existing({})["moduleConfig"]).to eq({ mod.to_s => {} })
+    end
+
+    it "test_reranker_update_keeps_generative_module[#{factory}]" do
+      update = c::CollectionConfigUpdate.new(reranker_config: c::Reconfigure::Reranker.public_send(factory))
+      merged = update.merge_with_existing(
+        { "moduleConfig" => { "generative-openai" => { "model" => "m" }, "reranker-cohere" => { "model" => "r" } } }
+      )
+      expect(merged["moduleConfig"]).to eq({ "generative-openai" => { "model" => "m" }, mod.to_s => {} })
+    end
+  end
 end
