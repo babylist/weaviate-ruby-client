@@ -81,11 +81,6 @@ RSpec.describe "vectors", :integration do
     obj = collection.query.fetch_object_by_id(batch_return.uuids[0], include_vector: %w[title bringYourOwn])
     expect(obj.vector["title"]).not_to be_nil
     expect(obj.vector["bringYourOwn"]).to eq([0.5, 0.25, 0.75])
-
-    ["bringYourOwn", ["bringYourOwn"]].each do |include_vector|
-      obj = collection.query.fetch_object_by_id(uuid1, include_vector: include_vector)
-      expect(obj.vector).to eq("bringYourOwn" => [0.5, 0.25, 0.75])
-    end
   end
 
   it "test_update" do
@@ -185,6 +180,11 @@ RSpec.describe "vectors", :integration do
     obj = collection.query.fetch_object_by_id(uuid1, include_vector: %w[title bringYourOwn])
     expect(obj.vector["title"]).not_to be_nil
     expect(obj.vector["bringYourOwn"]).to eq([0.5, 0.25, 0.75])
+
+    ["bringYourOwn", ["bringYourOwn"]].each do |include_vector|
+      obj = collection.query.fetch_object_by_id(uuid1, include_vector: include_vector)
+      expect(obj.vector).to eq("bringYourOwn" => [0.5, 0.25, 0.75])
+    end
   end
 
   it "test_named_vector_with_index_config" do
