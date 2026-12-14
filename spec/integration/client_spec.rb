@@ -14,12 +14,11 @@ module Batch5Specs
     wcs_host = "piblpmmdsiknacjnm1ltla.c1.europe-west3.gcp.weaviate.cloud"
     wcs_url = "https://#{wcs_host}"
     wcs_grpc_host = "grpc-#{wcs_host}"
-    wcs_creds = Weaviate::Classes::Init::Auth.api_key("cy4ua772mBlMdfw3YnclqAWzFhQt0RLIN0sl")
 
     let(:wcs_host) { wcs_host }
     let(:wcs_url) { wcs_url }
     let(:wcs_grpc_host) { wcs_grpc_host }
-    let(:wcs_creds) { wcs_creds }
+    let(:wcs_creds) { Weaviate::Classes::Init::Auth.api_key(ENV.fetch("WCS_JOURNEY_KEY", "")) }
 
     # Python's module-scoped `client` fixture (connects to the default instance with init checks).
     let(:client) { client_factory }
@@ -27,6 +26,7 @@ module Batch5Specs
     # Tests that talk to the Weaviate Cloud test cluster need internet access; the native setup is offline.
     def skip_without_wcs!
       skip_if_native!("needs network access to the Weaviate Cloud test cluster")
+      skip("No WCS_JOURNEY_KEY found.") if wcs_creds.api_key.empty?
     end
 
     it "test_fail_to_connect_to_inactive_grpc_port" do
