@@ -345,14 +345,15 @@ RSpec.describe "vectors", :integration do
 
     if server_version.is_lower_than(1, 29, 0)
       # gets checked in the client for validity
-      expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }
-        .to raise_error(exc::WeaviateInvalidInputError)
       expect { collection.query.near_vector([[[1.0, 0.0], [1.0, 0.0]], [1.0, 0.0, 0.0]]) }
         .to raise_error(exc::WeaviateInvalidInputError)
     else
       # throws an error in the server instead as implicit multi vector is understood now as using multi-vectors
-      expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }.to raise_error(exc::WeaviateQueryError)
+      expect { collection.query.near_vector([[1.0, 0.0], [0.0, 1.0]]) }.to raise_error(exc::WeaviateQueryError)
     end
+
+    expect { collection.query.near_vector([[1.0, 0.0], [1.0, 0.0, 0.0]]) }
+      .to raise_error(exc::WeaviateInvalidInputError)
 
     expect { collection.query.near_vector({ "first" => [1.0, 0.0], "second" => [1.0, 0.0, 0.0] }) }
       .to raise_error(exc::WeaviateInvalidInputError)

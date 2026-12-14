@@ -42,7 +42,8 @@ module Weaviate
       def self.is_2d_vector(inputs) # rubocop:disable Naming/PredicatePrefix
         return false unless Validator.list_like?(inputs) && inputs.size.positive?
 
-        is_1d_vector(inputs.to_a[0])
+        first = inputs.to_a[0]
+        is_1d_vector(first) || (Validator.list_like?(first) && first.size.zero?)
       end
 
       # Python _ByteOps: little-endian decoding of the packed arrays Weaviate returns.
@@ -77,8 +78,22 @@ module Weaviate
         end
 
         def multi(vector)
-          rows = vector.to_a.map { |v| Grpc.get_vector_v4(v) }
-          [rows[0].length].pack("v") + Grpc.pack_floats(rows.flatten)
+          rows = vector.to_a
+          error = ::Weaviate::Exceptions::WeaviateInvalidInputError
+          raise error, "Multi-vector embeddings must not be empty." if rows.empty?
+
+          dimension = Grpc.get_vector_v4(rows.first).length
+          raise error, "Multi-vector embeddings must not contain empty vectors." if dimension.zero?
+
+          values = rows.flat_map do |vector_row|
+            row = Grpc.get_vector_v4(vector_row)
+            if row.length != dimension
+              raise error, "Multi-vector embeddings must have consistent dimensions. " \
+                           "Expected dimension #{dimension}, got #{row.length}."
+            end
+            row
+          end
+          [dimension].pack("v") + Grpc.pack_floats(values)
         end
       end
 

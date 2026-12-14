@@ -6,7 +6,7 @@ module Weaviate
   module Collections
     module Batch
       # Small helpers shared by the data / batch / tenants areas (ports of weaviate.util._get_vector_v4,
-      # weaviate.collections.grpc.shared._Pack/_is_1d_vector, _BaseGRPC._get_consistency_level and
+      # weaviate.collections.grpc.shared._BaseGRPC._get_consistency_level and
       # weaviate.validator._validate_input).
       module Helpers
         module_function
@@ -18,39 +18,6 @@ module Weaviate
 
           raise ::Weaviate::Exceptions::WeaviateInvalidInputError,
                 "The vector you supplied was malformatted! Vector:  #{vector.inspect}"
-        end
-
-        def list_type?(inputs)
-          inputs.is_a?(Array) && !inputs.empty?
-        end
-
-        def is_1d_vector(inputs) # rubocop:disable Naming/PredicatePrefix
-          list_type?(inputs) && !list_type?(inputs[0])
-        end
-
-        def is_2d_vector(inputs) # rubocop:disable Naming/PredicatePrefix
-          list_type?(inputs) && is_1d_vector(inputs[0])
-        end
-
-        # _Pack.single: little-endian float32s
-        def pack_single(vector)
-          get_vector_v4(vector).pack("e*")
-        end
-
-        # _Pack.multi: uint16 dimension followed by the flattened float32s
-        def pack_multi(vector)
-          [vector[0].length].pack("v") + vector.flatten.pack("e*")
-        end
-
-        # _Pack.parse_single_or_multi_vec => [bytes, VectorType]
-        def parse_single_or_multi_vec(vector)
-          if is_2d_vector(vector)
-            [pack_multi(vector), :VECTOR_TYPE_MULTI_FP32]
-          elsif is_1d_vector(vector)
-            [pack_single(vector), :VECTOR_TYPE_SINGLE_FP32]
-          else
-            raise ::Weaviate::Exceptions::WeaviateInvalidInputError, "Invalid vectors: #{vector.inspect}"
-          end
         end
 
         # _BaseGRPC._get_consistency_level
