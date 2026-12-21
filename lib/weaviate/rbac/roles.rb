@@ -46,10 +46,12 @@ module Weaviate
 
       # Create a new role. Returns the created Role.
       def create(role_name:, permissions:)
-        perms = Models.flatten_permissions(permissions).flat_map(&:to_weaviate)
-        role = { "name" => role_name, "permissions" => perms }
+        flattened = Models.flatten_permissions(permissions)
+        check_backup_principals_supported(flattened)
+        role = { "name" => role_name, "permissions" => flattened.flat_map(&:to_weaviate) }
         @connection.post("/authz/roles", weaviate_object: role, error_msg: "Could not create role: #{JSON.generate(role)}",
-                                         status_codes: codes([201], "Create role"))
+                                         status_codes: codes([201], "Create role"),
+                                         headers: backup_principals_headers(flattened))
         Models::Role.from_weaviate_role(role)
       end
 
@@ -91,33 +93,57 @@ module Weaviate
 
       # Add permissions to a role (upsert).
       def add_permissions(permissions:, role_name:)
+        flattened = Models.flatten_permissions(permissions)
+        check_backup_principals_supported(flattened)
         @connection.post(
           "/authz/roles/#{role_name}/add-permissions",
-          weaviate_object: { "permissions" => Models.flatten_permissions(permissions).flat_map(&:to_weaviate) },
-          error_msg: "Could not add permissions", status_codes: codes([200], "Add permissions")
+          weaviate_object: { "permissions" => flattened.flat_map(&:to_weaviate) },
+          error_msg: "Could not add permissions", status_codes: codes([200], "Add permissions"),
+          headers: backup_principals_headers(flattened)
         )
         nil
       end
 
       # Remove permissions from a role. If these are the only permissions of the role, the role is deleted.
       def remove_permissions(permissions:, role_name:)
+        flattened = Models.flatten_permissions(permissions)
+        check_backup_principals_supported(flattened)
         @connection.post(
           "/authz/roles/#{role_name}/remove-permissions",
-          weaviate_object: { "permissions" => Models.flatten_permissions(permissions).flat_map(&:to_weaviate) },
-          error_msg: "Could not remove permissions", status_codes: codes([200], "Remove permissions")
+          weaviate_object: { "permissions" => flattened.flat_map(&:to_weaviate) },
+          error_msg: "Could not remove permissions", status_codes: codes([200], "Remove permissions"),
+          headers: backup_principals_headers(flattened)
         )
         nil
       end
 
       # Check if a role has a specific set of permissions.
       def has_permissions(permissions:, role:) # rubocop:disable Naming/PredicatePrefix
-        Models.flatten_permissions(permissions).flat_map(&:to_weaviate).all? do |weav_perm|
+        flattened = Models.flatten_permissions(permissions)
+        check_backup_principals_supported(flattened)
+        flattened.flat_map(&:to_weaviate).all? do |weav_perm|
           has_permission(permission: weav_perm, role: role)
         end
       end
       alias has_permissions? has_permissions
 
       private
+
+      def check_backup_principals_supported(permissions)
+        return unless permissions.any? do |permission|
+          permission.is_a?(Models::BackupsPermission) && (!permission.role.nil? || !permission.user.nil?)
+        end
+
+        @connection.weaviate_version.check_is_at_least(1, 42, 0, "Backup permission on a role or user")
+      end
+
+      def backup_principals_headers(permissions)
+        return if @connection.weaviate_version.is_lower_than(1, 42, 0)
+        return unless permissions.any? { |p| p.is_a?(Models::BackupsPermission) && p.principals_omitted? }
+
+        ::Weaviate::Warnings.backup_permission_without_principals
+        { ::Weaviate::Connect::ACCEPT_BACKUP_PRINCIPALS_HEADER => "false" }
+      end
 
       def has_permission(permission:, role:) # rubocop:disable Naming/PredicatePrefix
         res = @connection.post("/authz/roles/#{role}/has-permission", weaviate_object: permission,

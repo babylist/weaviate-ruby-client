@@ -201,6 +201,14 @@ module Weaviate
       def unknown_permission_encountered(permission)
         emit("RBAC001: Unknown permission #{permission} received, skipping value.")
       end
+
+      def backup_permission_without_principals
+        emit('Dep033: You are using `Permissions.backup()` with `collection` but without `user` and `role`, which is deprecated. ' \
+             "Weaviate currently applies such a permission to every user and every role as well. " \
+             'From v4.29.0 of the client it will apply to the collections only. ' \
+             'To keep the current behaviour, pass `user="*", role="*"`. ' \
+             'To apply it to the collections only, pass `user=[], role=[]`.')
+      end
     end
   end
 end

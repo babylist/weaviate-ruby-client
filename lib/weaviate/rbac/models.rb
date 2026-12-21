@@ -250,14 +250,23 @@ module Weaviate
       end
 
       class BackupsPermission < Permission
-        attribute :collection
+        attribute :collection, default: ""
+        attributes :role, :user
+        attr_writer :principals_omitted
+
         def self.action_enum = BackupsAction
 
+        def principals_omitted? = !!@principals_omitted
+
         def to_weaviate
-          actions.map do |action|
-            { "action" => action,
-              "backups" => { "collection" => ::Weaviate::Util.capitalize_first_letter(collection) } }
-          end
+          backups = if !role.nil?
+                      { "role" => role }
+                    elsif !user.nil?
+                      { "user" => user }
+                    else
+                      { "collection" => ::Weaviate::Util.capitalize_first_letter(collection) }
+                    end
+          actions.map { |action| { "action" => action, "backups" => backups } }
         end
       end
 
@@ -370,8 +379,9 @@ module Weaviate
             elsif BackupsAction.include?(action)
               backups = permission["backups"]
               unless backups.nil?
-                perms[:backups_permissions] <<
-                  BackupsPermissionOutput.new(collection: backups["collection"], actions: [action])
+                perms[:backups_permissions] << BackupsPermissionOutput.new(
+                  collection: backups["collection"] || "", role: backups["role"], user: backups["user"], actions: [action]
+                )
               end
             elsif MCPAction.include?(action)
               perms[:mcp_permissions] << MCPPermissionOutput.new(actions: [action])
@@ -592,12 +602,18 @@ module Weaviate
           end
         end
 
-        def backup(collection:, read: false, manage: false)
-          Models.as_list(collection).filter_map do |c|
-            permission = BackupsPermission.new(collection: c, actions: [])
-            permission.actions << BackupsAction::READ if read
-            permission.actions << BackupsAction::MANAGE if manage
-            permission unless permission.actions.empty?
+        def backup(collection: nil, role: nil, user: nil, read: false, manage: false)
+          actions = []
+          actions << BackupsAction::READ if read
+          actions << BackupsAction::MANAGE if manage
+          return [] if actions.empty?
+
+          { collection: collection, role: role, user: user }.flat_map do |target, values|
+            Models.as_list(values).map do |value|
+              permission = BackupsPermission.new(actions: actions, **{ target => value })
+              permission.principals_omitted = role.nil? && user.nil?
+              permission
+            end
           end
         end
 

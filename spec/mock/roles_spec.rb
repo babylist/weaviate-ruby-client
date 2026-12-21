@@ -16,6 +16,28 @@ RSpec.describe "roles (mock)" do
     end
   end
 
+  { legacy: [{}, "false"], exact: [{ user: [], role: [] }, "true"] }.each do |name, (principals, value)|
+    it "test_backup_principals_header_is_set_per_request[#{name}]" do
+      no_auth_mock!
+      path = "/v1/authz/roles"
+      httpserver.expect_request(path, method: "POST").respond_with_json({}, status: 201)
+      httpserver.expect_request(path, method: "GET").respond_with_json([])
+      client = connect_mock_client
+      client.connection.weaviate_version = Weaviate::ServerVersion.from_string("1.42.0")
+      permissions = Weaviate::Classes::RBAC::Permissions.backup(collection: "*", manage: true, **principals)
+
+      Weaviate::Warnings.capture { client.roles.create(role_name: "r", permissions: permissions) }
+      expect(client.roles.list_all).to eq({})
+
+      sent = httpserver.log.select { |request| request.path == path }.map do |request|
+        [request.method, request.headers["x-weaviate-accept-backup-principals"]]
+      end
+      expect(sent).to eq([["POST", value], ["GET", "true"]])
+    ensure
+      client&.close
+    end
+  end
+
   it "creates roles and parses list_all" do
     no_auth_mock!
     httpserver.expect_request(
