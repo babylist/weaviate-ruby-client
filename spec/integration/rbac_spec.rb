@@ -28,14 +28,14 @@ module Batch5Specs
     # [id, permissions, expected role, min_version] - built lazily so nothing runs at load time.
     create_role_cases = [
       lambda {
-        [permissions.backup(collection: "Test", manage: true),
+        [permissions.backup(collection: "Test", user: [], role: [], manage: true),
          build_role.call("ManageAllBackups", backups_permissions: [
                      Models::BackupsPermissionOutput.new(collection: "Test", actions: [actions::Backups::MANAGE])
                    ]),
          nil]
       },
       lambda {
-        [permissions.backup(collection: "Test", read: true),
+        [permissions.backup(collection: "Test", user: [], role: [], read: true),
          build_role.call("ReadBackups", backups_permissions: [
                      Models::BackupsPermissionOutput.new(collection: "Test", actions: [actions::Backups::READ])
                    ]),
@@ -170,6 +170,29 @@ module Batch5Specs
                                                         actions: [actions::Groups::READ])
                    ]),
          32] # Minimum version for group permissions
+      },
+      lambda {
+        [permissions.backup(collection: "MyCollection", role: "MyRole", user: "MyUser", manage: true),
+         build_role.call("BackupRoleAll", backups_permissions: [
+                     Models::BackupsPermissionOutput.new(collection: "MyCollection", actions: [actions::Backups::MANAGE]),
+                     Models::BackupsPermissionOutput.new(role: "MyRole", actions: [actions::Backups::MANAGE]),
+                     Models::BackupsPermissionOutput.new(user: "MyUser", actions: [actions::Backups::MANAGE])
+                   ]),
+         42]
+      },
+      lambda {
+        [permissions.backup(role: "MyRole", manage: true),
+         build_role.call("BackupRoleRole", backups_permissions: [
+                     Models::BackupsPermissionOutput.new(role: "MyRole", actions: [actions::Backups::MANAGE])
+                   ]),
+         42]
+      },
+      lambda {
+        [permissions.backup(user: "MyUser", manage: true),
+         build_role.call("BackupRoleUser", backups_permissions: [
+                     Models::BackupsPermissionOutput.new(user: "MyUser", actions: [actions::Backups::MANAGE])
+                   ]),
+         42]
       }
     ]
 
@@ -191,6 +214,52 @@ module Batch5Specs
         ensure
           client.roles.delete(expected.name)
         end
+      end
+    end
+
+    it "test_backup_permission_without_principals_covers_all_users_and_roles" do
+      client = rbac_client
+      skip("Backup permissions on users and roles require Weaviate 1.42.0 or higher") if version_lower_than?(client, 1, 42, 0)
+
+      role_name = "BackupRoleLegacy"
+      every_principal = Set[["", "*", nil], ["", nil, "*"]]
+      targets = lambda do
+        role = client.roles.get(role_name)
+        expect(role).not_to be_nil
+        role.backups_permissions.map { |p| [p.collection, p.user, p.role] }.to_set
+      end
+
+      begin
+        client.roles.delete(role_name)
+        _, warnings = Weaviate::Warnings.capture do
+          client.roles.create(
+            role_name: role_name,
+            permissions: [
+              permissions.backup(collection: %w[Movies Books], manage: true),
+              permissions.collections(collection: "Movies", read_config: true)
+            ]
+          )
+        end
+        expect(warnings).to contain_exactly(a_string_starting_with("Dep033:"))
+        expect(targets.call).to eq(Set[["Movies", nil, nil], ["Books", nil, nil]] | every_principal)
+
+        _, warnings = Weaviate::Warnings.capture do
+          client.roles.remove_permissions(
+            role_name: role_name, permissions: permissions.backup(collection: "Movies", manage: true)
+          )
+        end
+        expect(warnings).to contain_exactly(a_string_starting_with("Dep033:"))
+        expect(targets.call).to eq(Set[["Books", nil, nil]] | every_principal)
+
+        _, warnings = Weaviate::Warnings.capture do
+          client.roles.remove_permissions(
+            role_name: role_name, permissions: permissions.backup(collection: "Books", manage: true)
+          )
+        end
+        expect(warnings).to contain_exactly(a_string_starting_with("Dep033:"))
+        expect(targets.call).to be_empty
+      ensure
+        client.roles.delete(role_name)
       end
     end
 

@@ -2,6 +2,8 @@
 
 module Weaviate
   module Connect
+    ACCEPT_BACKUP_PRINCIPALS_HEADER = "X-Weaviate-Accept-Backup-Principals"
+
     ExpectedStatusCodes = Struct.new(:ok, :error, keyword_init: true) do
       def initialize(ok:, error:)
         super(ok: Array(ok), error: error)
@@ -61,7 +63,8 @@ module Weaviate
         embedded_suffix = embedded_db.nil? ? "" : "-embedded"
         @headers = {
           "content-type" => "application/json",
-          "X-Weaviate-Client" => "weaviate-client-ruby/#{VERSION}-sync#{embedded_suffix}"
+          "X-Weaviate-Client" => "weaviate-client-ruby/#{VERSION}-sync#{embedded_suffix}",
+          ACCEPT_BACKUP_PRINCIPALS_HEADER.downcase => "true"
         }
         if Util.is_weaviate_domain(connection_params.http.host)
           @headers["X-Weaviate-Cluster-URL"] = "https://#{connection_params.http.host}"
@@ -218,9 +221,9 @@ module Weaviate
                                     status_codes: status_codes)
       end
 
-      def post(path, weaviate_object:, params: nil, error_msg: "", status_codes: nil, is_gql_query: false)
+      def post(path, weaviate_object:, params: nil, error_msg: "", status_codes: nil, is_gql_query: false, headers: nil)
         send_request("POST", path, weaviate_object: weaviate_object, params: params, error_msg: error_msg,
-                                   status_codes: status_codes, is_gql_query: is_gql_query)
+                                   status_codes: status_codes, is_gql_query: is_gql_query, headers: headers)
       end
 
       def put(path, weaviate_object:, params: nil, error_msg: "", status_codes: nil)
@@ -479,14 +482,16 @@ module Weaviate
       end
 
       def send_request(method, path, error_msg:, status_codes:, weaviate_object: nil, params: nil,
-                       is_gql_query: false, check_is_connected: true)
+                       is_gql_query: false, check_is_connected: true, headers: nil)
         raise Exceptions::WeaviateClosedClientError if check_is_connected && !is_connected
         raise Exceptions::WeaviateClosedClientError if @client.nil?
 
         @embedded_db&.ensure_running
         begin
+          request_headers = latest_headers
+          request_headers = request_headers.merge(headers.transform_keys { |key| key.to_s.downcase }) if headers
           res = @client.request(method, @url + @api_version_path + path, json: weaviate_object, params: params,
-                                                                          headers: latest_headers,
+                                                                          headers: request_headers,
                                                                           timeout: timeout_for(method, is_gql_query))
         rescue HTTPClient::ConnectError => e
           raise Exceptions::WeaviateConnectionError, "#{error_msg} #{e.message}".strip
