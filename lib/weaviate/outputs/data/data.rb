@@ -24,11 +24,14 @@ module Weaviate
       end
 
       # The results of a `delete_many` operation. `objects` is nil unless `verbose: true`.
+      # `limit` is the server's per-call cap (QUERY_MAXIMUM_RESULTS), or nil if unreported (Weaviate < 1.39.7).
+      # For a positive limit, the server stops counting matches at limit + 1, which indicates more matches remain.
       class DeleteManyReturn < ::Weaviate::Model
         attribute :failed
         attribute :matches
         attribute :objects
         attribute :successful
+        attribute :limit, default: nil
       end
     end
   end
