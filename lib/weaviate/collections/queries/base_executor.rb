@@ -85,9 +85,10 @@ module Weaviate
         # ---- input parsing ---------------------------------------------------------
 
         def parse_return_properties(return_properties)
-          # fast way to check if it is an empty list, an empty string or false
+          # Keep Hash inputs intact so the request builder can reject them.
           return [] if !return_properties.nil? && (return_properties == false ||
-                                                   (return_properties.respond_to?(:empty?) && return_properties.empty?))
+                                                   (return_properties.respond_to?(:empty?) &&
+                                                    !return_properties.is_a?(Hash) && return_properties.empty?))
 
           return_properties
         end
