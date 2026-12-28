@@ -34,7 +34,8 @@ module Weaviate
               end
             end
           ::Weaviate::Outputs::Data::DeleteManyReturn.new(failed: res.failed, successful: res.successful,
-                                                          matches: res.matches, objects: objects)
+                                                          matches: res.matches, objects: objects,
+                                                          limit: res.has_limit? ? res.limit : nil)
         end
 
         # Python _WeaviateUUIDInt(int.from_bytes(uuid, "big")): 16 big-endian bytes -> canonical UUID string.

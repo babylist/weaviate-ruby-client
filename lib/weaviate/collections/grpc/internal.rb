@@ -95,7 +95,8 @@ module Weaviate
                             query_references, rerank = nil, group_by = nil)
           new(
             include_metadata: !return_metadata.nil? || !rerank.nil?,
-            include_properties: !(return_properties.is_a?(Array) && return_properties.empty?),
+            include_properties: !(return_properties.is_a?(Enumerable) && return_properties.respond_to?(:empty?) &&
+                                  return_properties.empty?),
             include_references: !collection_references.nil? || !query_references.nil?,
             include_vector: [true, false].include?(include_vector) ? include_vector : true,
             is_group_by: !group_by.nil?

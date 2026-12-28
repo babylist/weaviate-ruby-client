@@ -161,6 +161,8 @@ module Weaviate
         def create_request(limit: nil, offset: nil, after: nil, filters: nil, metadata: nil, return_properties: nil,
                            return_references: nil, generative: nil, rerank: nil, boost: nil, autocut: nil,
                            group_by: nil, sort_by: nil, vector_index_params: nil, **search)
+          return_properties = materialize_sequence(return_properties)
+          return_references = materialize_sequence(return_references)
           validate_request(limit, offset, after, filters, metadata, generative, rerank, autocut, group_by,
                            return_properties, return_references, vector_index_params)
 
@@ -315,7 +317,8 @@ module Weaviate
         end
 
         def resolve_property(prop)
-          props = prop.properties.is_a?(Array) ? prop.properties : [prop.properties]
+          props = materialize_sequence(prop.properties)
+          props = [props] unless props.is_a?(Array)
           ::Weaviate::V1::ObjectPropertiesRequest.new(
             prop_name: prop.name,
             primitive_properties: props.select { |p| p.is_a?(String) || p.is_a?(Symbol) }.map(&:to_s),
@@ -343,7 +346,14 @@ module Weaviate
 
         # Python __convert_to_set: de-duplicated list, preserving order.
         def convert_to_set(args)
+          args = materialize_sequence(args)
           args.is_a?(Array) ? args.uniq : [args]
+        end
+
+        def materialize_sequence(value)
+          return value if value.is_a?(String) || value.is_a?(Hash)
+
+          value.is_a?(Enumerable) || Validator.list_like?(value) ? value.to_a : value
         end
       end
     end

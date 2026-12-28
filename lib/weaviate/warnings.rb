@@ -209,6 +209,11 @@ module Weaviate
              'To keep the current behaviour, pass `user="*", role="*"`. ' \
              'To apply it to the collections only, pass `user=[], role=[]`.')
       end
+
+      def deprecated_tenant_activity_status_argument
+        emit("Dep034: The `activityStatus` argument is deprecated, has no effect, and will be removed in a future " \
+             "release. Please use `activity_status` instead.")
+      end
     end
   end
 end

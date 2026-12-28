@@ -143,6 +143,11 @@ RSpec.describe "collection batch delete", :integration do
     expect(ret.matches).to eq(1)
     expect(ret.objects).to be_nil
     expect(ret.successful).to eq(1)
+    if client_factory.connection.weaviate_version.is_lower_than(1, 39, 7)
+      expect(ret.limit).to be_nil
+    else
+      expect(ret.limit).to be > 0
+    end
   end
 
   it "test_delete_many_and" do
