@@ -72,8 +72,22 @@ module Weaviate
 
         # The value sent to Weaviate as `activityStatus` (Python `activityStatus` field).
         attr_reader :activity_status_server
+        alias activityStatus activity_status_server
 
         def self.status_enum = TenantActivityStatus
+
+        def initialize(**kwargs)
+          if kwargs.key?(:activityStatus)
+            value = kwargs.delete(:activityStatus)
+            unless TenantActivityStatusServerValues.include?(value)
+              raise ArgumentError, "'activityStatus' must be one of " \
+                                   "#{TenantActivityStatusServerValues.values.inspect}; use 'activity_status' instead"
+            end
+
+            ::Weaviate::Warnings.deprecated_tenant_activity_status_argument
+          end
+          super(**kwargs)
+        end
 
         def after_initialize
           raise ArgumentError, "#{self.class.name}: name must be a String" unless name.is_a?(String)
